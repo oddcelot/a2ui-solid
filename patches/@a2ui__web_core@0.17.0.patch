@@ -73,6 +73,23 @@ index eadc61e496eb1cbd84f196785af422262c91ecc5..8db245c2d81e60f222a1014aa18edc0e
          return { surface, componentId, path };
      }
      /**
+diff --git a/src/universal/basic_catalog/components/Image.js b/src/universal/basic_catalog/components/Image.js
+index 379f0e9b446bf7c9b2b0f8f0ab77f5e8895b2308..a8efce10fbbe4d2fd5c4b4442a7052720f99c6dc 100644
+--- a/src/universal/basic_catalog/components/Image.js
++++ b/src/universal/basic_catalog/components/Image.js
+@@ -75,6 +75,12 @@ A2uiImageElement.styles = css `
+       height: var(--a2ui-image-avatar-size, 40px);
+       border-radius: 50%;
+     }
++    /* Fixed-size variants keep their size: in a Row next to text, the element
++       would otherwise shrink and squeeze the image (a round avatar turns oval). */
++    :host:has(> .a2ui-image-avatar),
++    :host:has(> .a2ui-image-icon) {
++      flex-shrink: 0;
++    }
+     .a2ui-image.a2ui-image-smallFeature {
+       max-width: var(--a2ui-image-small-feature-size, 100px);
+     }
 diff --git a/src/universal/fallback_request.d.ts b/src/universal/fallback_request.d.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..86d3967a942b5c07e1a8af60a921dba99c710f98

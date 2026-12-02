@@ -24,6 +24,13 @@ pnpm dev         # run the explorer
 
 Lint and format settings live in the root `vite.config.ts`.
 
+`patches/` holds a pnpm patch for `@a2ui/web_core` 0.17.0, used only inside this repository (the published package depends on stock `web_core`). It adds two changes that are not released upstream yet:
+
+1. The fallback request from [a2ui-project/a2ui#4500](https://github.com/a2ui-project/a2ui/issues/4500), so skeletons show inside basic catalog containers.
+2. Avatar and icon images keep their size in a Row, instead of shrinking into an oval.
+
+Remove each part once a `web_core` release includes it.
+
 The explorer is deployed at https://a2ui-solid-playground.oddcelot.workers.dev. To redeploy it, run `pnpm build`, then `wrangler deploy` in `explorer/` (see `explorer/wrangler.jsonc`).
 
 ## License

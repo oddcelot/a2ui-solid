@@ -195,7 +195,7 @@ overrides:
   vitest@*: 5.1.1
 
 patchedDependencies:
-  '@a2ui/web_core@0.17.0': 0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d
+  '@a2ui/web_core@0.17.0': aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348
 
 importers:
 
@@ -212,13 +212,13 @@ importers:
     dependencies:
       '@a2ui/catalog-mcp':
         specifier: ^0.2.0
-        version: 0.2.0(@a2ui/web_core@0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d))(lit@3.3.3)
+        version: 0.2.0(@a2ui/web_core@0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348))(lit@3.3.3)
       '@a2ui/markdown-it':
         specifier: ^0.2.5
-        version: 0.2.5(@a2ui/web_core@0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d))
+        version: 0.2.5(@a2ui/web_core@0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348))
       '@a2ui/web_core':
         specifier: ^0.17.0
-        version: 0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d)
+        version: 0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348)
       '@pierre/highlights':
         specifier: 0.6.0
         version: 0.6.0
@@ -249,7 +249,7 @@ importers:
     dependencies:
       '@a2ui/web_core':
         specifier: ^0.17.0
-        version: 0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d)
+        version: 0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348)
     devDependencies:
       '@solidjs/vite-plugin':
         specifier: ^3.0.1
@@ -2230,9 +2230,9 @@ packages:
 
 snapshots:
 
-  '@a2ui/catalog-mcp@0.2.0(@a2ui/web_core@0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d))(lit@3.3.3)':
+  '@a2ui/catalog-mcp@0.2.0(@a2ui/web_core@0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348))(lit@3.3.3)':
     dependencies:
-      '@a2ui/web_core': 0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d)
+      '@a2ui/web_core': 0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348)
       '@modelcontextprotocol/ext-apps': 1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@3.25.76))(zod@3.25.76)
       '@modelcontextprotocol/sdk': 1.32.2(zod@3.25.76)
       ajv: 8.20.0
@@ -2245,13 +2245,13 @@ snapshots:
       - react-dom
       - supports-color
 
-  '@a2ui/markdown-it@0.2.5(@a2ui/web_core@0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d))':
+  '@a2ui/markdown-it@0.2.5(@a2ui/web_core@0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348))':
     dependencies:
-      '@a2ui/web_core': 0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d)
+      '@a2ui/web_core': 0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348)
       dompurify: 3.5.0
       markdown-it: 14.3.3
 
-  '@a2ui/web_core@0.17.0(patch_hash=0ca5a83ba9ed8d6a2cdf6f8000e05135ddca501bec8935e27cc8861df548ac9d)':
+  '@a2ui/web_core@0.17.0(patch_hash=aabec16b4cc872a593ca864c7adcab4d5de28f31405edf60f59b6fd689286348)':
     dependencies:
       '@lit/context': 1.1.6
       '@preact/signals-core': 1.14.5
