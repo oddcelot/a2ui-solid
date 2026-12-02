@@ -247,9 +247,13 @@ function dataFields(value: unknown, path: string): [string, unknown][] {
  * at once, with the real components in their real places, and each value
  * fills in as it arrives. A data update sent before the components moves to
  * right after them.
+ *
+ * With `shuffle`, the fields of each data update arrive in a random order.
+ * Later updates still come after earlier ones, so the final data is the same.
  */
 export function shellFirstMessages(
   messages: readonly Record<string, unknown>[],
+  shuffle = false,
 ): Record<string, unknown>[] {
   const result: Record<string, unknown>[] = [];
   // Data updates waiting for their surface's components.
@@ -258,7 +262,14 @@ export function shellFirstMessages(
   const splitData = (message: Record<string, unknown>): Record<string, unknown>[] => {
     const update = message['updateDataModel'] as Record<string, unknown>;
     const base = typeof update['path'] === 'string' && update['path'] !== '/' ? update['path'] : '';
-    return dataFields(update['value'], base).map(([path, value]) => ({
+    const fields = dataFields(update['value'], base);
+    if (shuffle) {
+      for (let i = fields.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fields[i], fields[j]] = [fields[j]!, fields[i]!];
+      }
+    }
+    return fields.map(([path, value]) => ({
       ...message,
       updateDataModel: {...update, path, value},
     }));

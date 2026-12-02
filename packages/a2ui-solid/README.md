@@ -82,7 +82,7 @@ processor.processMessages(messages);
 
 ### Skeletons
 
-`skeletonFallbacks` shows a skeleton for every component that has not arrived, so a streamed surface builds up in place:
+`skeletonFallbacks` shows a block skeleton in place of a surface until its root arrives:
 
 ```tsx
 import {A2uiSurface, skeletonFallbacks} from 'a2ui-solid';
@@ -93,7 +93,9 @@ import {A2uiSurface, skeletonFallbacks} from 'a2ui-solid';
 />;
 ```
 
-A pending component has no type yet, so `skeletonKind` picks the shape from its id and from the component that holds it:
+Other pending components show nothing with `skeletonFallbacks`. A component that has not arrived has only an id, so its size is unknown, and a guessed shape can overflow its container or shift the layout when the component replaces it. For a surface that builds up without jumps, have the agent send all components first and the data after: the real components are then in place, and only their values are missing.
+
+To show a guessed skeleton for every pending component anyway, pass `A2uiSkeleton` as the `pending` fallback: `fallbacks={{pending: A2uiSkeleton}}`. `skeletonKind` then picks the shape from the component's id and from the component that holds it:
 
 1. An id that names a shape gives that shape: `player_image` is an image, `user_avatar` an avatar, `status_icon` an icon, `submit_button` a button, `player_name` a title, `section_divider` a divider.
 2. An id that names a container gives a few parts: `main_column` or `player_details` is three stacked lines, `stats_row` three blocks side by side.

@@ -68,7 +68,7 @@ const STREAM_MODES: readonly {
 ];
 
 /** What arrives first when streaming: components one by one with their data, or the whole shell. */
-type StreamOrder = 'build' | 'shell';
+type StreamOrder = 'shell' | 'shuffled' | 'build';
 const STREAM_ORDERS: readonly {
   readonly id: StreamOrder;
   readonly label: string;
@@ -78,6 +78,12 @@ const STREAM_ORDERS: readonly {
     id: 'shell',
     label: 'Shell first',
     title: 'Send all components in one message, then the data one field at a time',
+  },
+  {
+    id: 'shuffled',
+    label: 'Shuffled',
+    title:
+      'Shell first, with the data fields in a random order, to show that order does not matter',
   },
   {
     id: 'build',
@@ -115,13 +121,10 @@ const DEFAULT_PRIMARY_COLOR = '#1177ee';
 
 const CATALOGS = [demoCatalog, basicCatalogV1, demoCatalogV09, mcpCatalog as never];
 
-// Before the root arrives, a block skeleton stands in for the surface. Other pending
-// components show nothing: their size is unknown, and a guessed shape misleads (values
-// that are missing inside real components have their own placeholders). Broken
-// components show a short error.
+// Before the root arrives, a block skeleton stands in for the surface; other pending
+// components show nothing (see skeletonFallbacks). Broken components show a short error.
 const fallbacks: A2uiFallbacks = {
-  pending: info =>
-    info.parentComponentType === undefined ? skeletonFallbacks.pending?.(info) : undefined,
+  ...skeletonFallbacks,
   error: info => (
     <div class="fallback fallback--error" role="note">
       <span class="material-symbols-outlined" aria-hidden="true">
@@ -377,9 +380,9 @@ export function App() {
       messages:
         stream() === 'off'
           ? coloredMessages()
-          : order() === 'shell'
-            ? shellFirstMessages(coloredMessages())
-            : streamedMessages(coloredMessages()),
+          : order() === 'build'
+            ? streamedMessages(coloredMessages())
+            : shellFirstMessages(coloredMessages(), order() === 'shuffled'),
       stream: stream(),
       autoplay: autoplay(),
     };

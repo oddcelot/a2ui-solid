@@ -185,10 +185,16 @@ export function A2uiSkeleton(
 }
 
 /**
- * Fallbacks that show an {@link A2uiSkeleton} for every pending component,
- * shaped by {@link skeletonKind}. Spread them to add an error view:
- * `{...skeletonFallbacks, error: info => <MyError {...info} />}`.
+ * Fallbacks that show a block {@link A2uiSkeleton} in place of a surface
+ * until its root arrives. Other pending components show nothing: their size
+ * is unknown before they arrive, and a guessed shape can overflow its
+ * container or shift the layout when the component replaces it.
+ *
+ * Spread them to add an error view:
+ * `{...skeletonFallbacks, error: info => <MyError {...info} />}`. To show a
+ * guessed skeleton for every pending component anyway, pass
+ * `{pending: A2uiSkeleton}`.
  */
 export const skeletonFallbacks: A2uiFallbacks = {
-  pending: info => A2uiSkeleton(info),
+  pending: info => (info.parentComponentType === undefined ? A2uiSkeleton(info) : undefined),
 };

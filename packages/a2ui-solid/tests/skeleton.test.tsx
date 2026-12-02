@@ -113,6 +113,21 @@ describe('skeletonFallbacks', () => {
     dispose();
   });
 
+  it('shows nothing for pending children, whose size is unknown', async () => {
+    const {surface} = surfaceWith([
+      {id: 'root', component: 'Column', children: ['player_image', 'player_name']},
+    ]);
+    const {container, dispose} = mount(() => (
+      <A2uiSurface surface={surface} fallbacks={skeletonFallbacks} />
+    ));
+    await waitFor(() => expect(container.querySelector('a2ui-basic-column')).not.toBeNull());
+    await settle();
+    expect(container.querySelector('a2ui-skeleton')).toBeNull();
+    dispose();
+  });
+});
+
+describe('A2uiSkeleton as the pending fallback', () => {
   it.runIf(HAS_FALLBACK_REQUEST)(
     'shapes the skeletons of pending children inside a basic catalog Column',
     async () => {
@@ -120,7 +135,7 @@ describe('skeletonFallbacks', () => {
         {id: 'root', component: 'Column', children: ['player_image', 'player_name', 'stat']},
       ]);
       const {container, dispose} = mount(() => (
-        <A2uiSurface surface={surface} fallbacks={skeletonFallbacks} />
+        <A2uiSurface surface={surface} fallbacks={{pending: A2uiSkeleton}} />
       ));
       await waitFor(() => expect(container.querySelectorAll('a2ui-skeleton')).toHaveLength(3));
       const kinds = [...container.querySelectorAll('a2ui-skeleton')].map(element =>
