@@ -24,6 +24,8 @@ pnpm dev         # run the explorer
 
 Lint and format settings live in the root `vite.config.ts`.
 
+The explorer is deployed at https://a2ui-solid-playground.oddcelot.workers.dev. To redeploy it, run `pnpm build`, then `wrangler deploy` in `explorer/` (see `explorer/wrangler.jsonc`).
+
 ## License
 
 Apache 2.0. See [`LICENSE`](LICENSE).
