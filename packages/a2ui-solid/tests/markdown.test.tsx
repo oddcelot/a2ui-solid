@@ -16,7 +16,7 @@
  * Modified for a2ui-solid.
  */
 
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vite-plus/test';
 import {createContext, createSignal, Show, useContext} from 'solid-js';
 import {Catalog, ComponentModel, SurfaceModel} from '@a2ui/web_core';
 import {basicCatalog} from '@a2ui/web_core/catalogs/basic/v1';

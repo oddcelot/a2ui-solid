@@ -5,14 +5,9 @@
   "description": "Gallery of the A2UI basic catalog examples rendered with a2ui-solid",
   "type": "module",
   "scripts": {
-    "copy-sandbox": "node scripts/copy-sandbox.mjs",
-    "dev": "pnpm run copy-sandbox && vite",
-    "build": "pnpm run copy-sandbox && tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
-    "test": "node -e \"console.log('Explorer has no tests.')\"",
+    "dev": "node scripts/copy-sandbox.mjs && vp dev",
+    "build": "node scripts/copy-sandbox.mjs && vp build",
+    "preview": "vp preview",
     "clean": "rm -rf dist public/a2ui-sandbox"
   },
   "dependencies": {
@@ -20,18 +15,16 @@
     "@a2ui/markdown-it": "^0.2.5",
     "@a2ui/web_core": "^0.17.0",
     "@solidjs/web": "^2.0.4",
+    "a2ui-solid": "workspace:*",
     "solid-js": "^2.0.4",
-    "zod": "^3.25.76",
-    "a2ui-solid": "workspace:*"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
-    "eslint": "^10.4.1",
-    "prettier": "^3.8.4",
-    "typescript": "^7.0.2",
-    "vite": "^8.0.16"
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   }
 }

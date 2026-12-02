@@ -17,10 +17,10 @@
  */
 
 import solid from '@solidjs/vite-plugin';
-import {defineConfig} from 'vite';
+import {defineConfig, lazyPlugins} from 'vite-plus';
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: lazyPlugins(() => [solid()]),
   server: {
     // The examples live in upstream/catalogs/, copied from the A2UI repository.
     fs: {allow: ['..']},

@@ -12,16 +12,17 @@ The package is in [`packages/a2ui-solid`](packages/a2ui-solid). Its README cover
 
 ## Development
 
-Requires Node 22.12 or later and pnpm.
+The repository uses [Vite+](https://viteplus.dev/) (`vp`) for building, testing, linting and formatting, and pnpm as the package manager. It needs Node 22.18, 24.11, or 26 or later.
 
 ```bash
 pnpm install
+pnpm build       # build the package and the explorer (the explorer's type check needs the package's types)
+pnpm check       # format, lint and type check (`pnpm check:fix` fixes what it can)
 pnpm test        # unit and conformance tests
-pnpm typecheck
-pnpm lint
-pnpm build
 pnpm dev         # run the explorer
 ```
+
+Lint and format settings live in the root `vite.config.ts`.
 
 ## License
 

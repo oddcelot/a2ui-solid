@@ -20,7 +20,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import {expect} from 'vitest';
+import {expect} from 'vite-plus/test';
 import {z} from 'zod';
 
 import {
@@ -119,7 +119,11 @@ export interface ExtraCatalogEntry {
 export interface AdapterStep {
   description?: string;
   op?:
-    'process_messages' | 'user_input' | 'user_gesture' | 'programmatic_invoke' | 'unmount_surface';
+    | 'process_messages'
+    | 'user_input'
+    | 'user_gesture'
+    | 'programmatic_invoke'
+    | 'unmount_surface';
   messages?: ProcessableMessage[];
   targetNode?: string;
   inputValue?: unknown;
@@ -575,7 +579,10 @@ export function buildExtraCatalog(entry: ExtraCatalogEntry): Catalog<SolidCatalo
           returnType: (record['returnType'] as string) ?? 'any',
           schema: z.object({}).passthrough(),
           allowedCallers: record['allowedCallers'] as
-            'rendererOnly' | 'agentOnly' | 'rendererOrAgent' | undefined,
+            | 'rendererOnly'
+            | 'agentOnly'
+            | 'rendererOrAgent'
+            | undefined,
           requiresUserActivation: record['requiresUserActivation'] as boolean | undefined,
         } as unknown as FunctionImplementation;
       })
@@ -1367,7 +1374,8 @@ export function mountSurface(caseSpec?: Partial<AdapterTestCase>): HarnessState 
     outboundListener: msg => {
       outbound.push(structuredClone(msg) as unknown as Record<string, unknown>);
       const call = (msg as Record<string, unknown>)?.['callAgentFunction'] as
-        Record<string, unknown> | undefined;
+        | Record<string, unknown>
+        | undefined;
       if (call && typeof call['functionCallId'] === 'string') {
         lastCapturedCallId = call['functionCallId'];
         if (state) {

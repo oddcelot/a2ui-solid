@@ -1,33 +1,40 @@
 import solid from '@solidjs/vite-plugin';
-import {defineConfig} from 'vitest/config';
+import {defineConfig, lazyPlugins} from 'vite-plus';
 
-/** Packages the compiled bundle must import, never inline. */
-const EXTERNAL = [/^solid-js(\/|$)/, /^@solidjs\//, /^@a2ui\/web_core(\/|$)/, /^zod(\/|$)/];
+const ENTRY = {'index': 'src/index.ts', 'v0_9/index': 'src/v0_9/index.ts'};
 
 export default defineConfig(({mode}) => ({
-  plugins: [solid()],
+  plugins: lazyPlugins(() => [solid()]),
   resolve: {
     // Tests run on Solid's development build, which reports its diagnostics.
     conditions: mode === 'test' ? ['browser', 'development'] : ['browser'],
   },
-  build: {
-    outDir: 'dist',
-    emptyOutDir: false,
-    sourcemap: true,
-    lib: {
-      entry: {
-        'index': 'src/index.ts',
-        'v0_9/index': 'src/v0_9/index.ts',
-      },
-      formats: ['es'],
+  // `vp pack` builds the package. Dependencies and peer dependencies stay external.
+  pack: [
+    // The compiled build (`default` condition) and the type declarations.
+    {
+      entry: ENTRY,
+      outDir: 'dist',
+      clean: false,
+      format: 'esm',
+      platform: 'browser',
+      sourcemap: true,
+      dts: true,
+      plugins: [solid()],
     },
-    rolldownOptions: {
-      external: id => EXTERNAL.some(pattern => pattern.test(id)),
-      output: {
-        chunkFileNames: 'chunks/[name]-[hash].js',
-      },
+    // The uncompiled build for Solid's `solid` condition: one module per source
+    // file with the JSX kept, so the app's Solid compiler builds it.
+    {
+      entry: ['src/**/*.ts', 'src/**/*.tsx'],
+      outDir: 'dist/source',
+      clean: false,
+      format: 'esm',
+      platform: 'browser',
+      unbundle: true,
+      dts: false,
+      outExtensions: () => ({js: '.jsx'}),
     },
-  },
+  ],
   test: {
     globals: true,
     environment: 'jsdom',

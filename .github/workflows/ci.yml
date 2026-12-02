@@ -13,15 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # Installs Vite+, Node.js and pnpm, then runs `vp install`.
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          node-version: "24"
+          cache: true
       # The explorer type-checks against the package's built types.
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm format:check
+      - run: vp run build
+      - run: vp check
+      - run: vp run test

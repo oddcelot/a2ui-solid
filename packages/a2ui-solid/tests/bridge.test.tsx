@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 import {createMemo, createRoot, createSignal, flush, isPending} from 'solid-js';
 import {Loading, render} from '@solidjs/web';
 import {computed, EventEmitter, getValue, setValue, signal} from '@a2ui/web_core';

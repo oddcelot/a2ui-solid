@@ -1,4 +1,4 @@
-import {afterEach, expect, it} from 'vitest';
+import {afterEach, expect, it} from 'vite-plus/test';
 import {z} from 'zod';
 import {Catalog, MessageProcessor} from '@a2ui/web_core';
 import {CommonSchemas} from '@a2ui/web_core/v1_0';

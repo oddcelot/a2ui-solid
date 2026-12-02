@@ -71,4 +71,5 @@ export interface SolidComponentImplementation<
 
 /** A catalog entry a Solid surface can render. */
 export type SolidCatalogComponent<Schema extends ZodTypeAny = ZodTypeAny> =
-  SolidComponentImplementation<Schema> | WebComponentImplementation<Schema>;
+  | SolidComponentImplementation<Schema>
+  | WebComponentImplementation<Schema>;

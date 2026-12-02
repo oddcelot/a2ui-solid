@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vite-plus/test';
 import {createContext, createSignal, onCleanup, useContext} from 'solid-js';
 import {z} from 'zod';
 import {Catalog, MessageProcessor} from '@a2ui/web_core';

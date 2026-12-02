@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vite-plus/test';
 import {createRoot, createSignal, flush, For} from 'solid-js';
 import {Loading} from '@solidjs/web';
 import {type AgentFunctionCall, MessageProcessor, type SurfaceModel} from '@a2ui/web_core';

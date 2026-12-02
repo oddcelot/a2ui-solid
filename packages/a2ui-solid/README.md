@@ -232,13 +232,13 @@ All operational data received from an external agent, including its messages and
 Run these from the repository root after `pnpm install`:
 
 ```bash
-pnpm --filter a2ui-solid build      # preserved-JSX source, types and compiled bundle
-pnpm --filter a2ui-solid test       # unit and conformance tests
-pnpm --filter a2ui-solid typecheck
-pnpm lint
-pnpm format:check
-pnpm dev                            # the explorer, a gallery of the basic catalog examples
+pnpm build       # the package (`vp pack`) and the explorer
+pnpm check       # format, lint and type check
+pnpm test        # unit and conformance tests
+pnpm dev         # the explorer, a gallery of the basic catalog examples
 ```
+
+`vp pack` writes two builds. `dist/index.js` and `dist/v0_9/index.js` are compiled with Solid's compiler, for the `default` export condition, along with the type declarations. `dist/source/` keeps one `.jsx` module per source file with the JSX uncompiled, for the `solid` export condition.
 
 The explorer (`explorer/`) renders every v1.0 and v0.9 basic catalog example and a demo of Solid components. It can stream the components one by one and show the fallbacks.
 

@@ -21,7 +21,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import * as yaml from 'js-yaml';
-import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vite-plus/test';
 
 import {MessageProcessor} from '@a2ui/web_core';
 import {A2uiSurface, type SolidCatalogComponent} from '../src/index';
