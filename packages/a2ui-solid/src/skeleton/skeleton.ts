@@ -76,11 +76,15 @@ function idFraction(componentId: string): number {
   return (hash >>> 0) / 2 ** 32;
 }
 
-/** Widths vary a little per id, so a column of skeleton lines reads as text. */
-const WIDTHS: Partial<Record<A2uiSkeletonKind, readonly [number, number, string]>> = {
-  text: [55, 95, '%'],
-  title: [35, 65, '%'],
-  inline: [3, 7, 'em'],
+/**
+ * Widths in `em`, varied a little per id so a column of skeleton lines reads
+ * as text. Each skeleton sizes itself: a percentage would depend on the
+ * container, which often takes its width from its content and has none yet.
+ */
+const WIDTHS: Partial<Record<A2uiSkeletonKind, readonly [number, number]>> = {
+  text: [8, 18],
+  title: [6, 12],
+  inline: [3, 7],
 };
 
 const STYLES = `
@@ -99,19 +103,25 @@ const STYLES = `
   animation: a2ui-skeleton-shine var(--a2ui-skeleton-duration, 1.6s) cubic-bezier(0.4, 0, 0.2, 1) infinite;
   pointer-events: none;
 }
-:host([kind='text']) { width: var(--_width, 80%); height: 0.75em; margin: 0.35em 0; }
-:host([kind='title']) { width: var(--_width, 50%); height: 1.1em; margin: 0.3em 0; }
+/* Fixed shapes keep their size, also as flex items in a Row. */
+:host([kind='avatar']),
+:host([kind='icon']),
+:host([kind='button']),
+:host([kind='inline']) { flex-shrink: 0; }
+/* Fluid shapes have their own width, capped at the space there is. */
+:host([kind='text']) { width: var(--_width, 12em); height: 0.75em; margin: 0.35em 0; }
+:host([kind='title']) { width: var(--_width, 9em); height: 1.1em; margin: 0.3em 0; }
 :host([kind='inline']) { display: inline-block; width: var(--_width, 4em); height: 0.85em; vertical-align: middle; }
-:host([kind='image']) { width: 100%; aspect-ratio: 16 / 10; max-height: 220px; }
-:host([kind='avatar']) { width: 48px; height: 48px; border-radius: 50%; }
+:host([kind='image']) { width: 20em; aspect-ratio: 16 / 10; max-height: 220px; }
+:host([kind='avatar']) { width: 40px; height: 40px; border-radius: 50%; }
 :host([kind='icon']) { width: 24px; height: 24px; border-radius: 6px; }
 :host([kind='button']) { width: 112px; height: 36px; border-radius: var(--a2ui-skeleton-radius, 8px); }
 :host([kind='block']) { width: 100%; height: 160px; border-radius: var(--a2ui-skeleton-radius, 12px); }
 :host([kind='group']),
 :host([kind='row']) { background: none; animation: none; border-radius: 0; }
-:host([kind='group']) { display: grid; gap: 0.25em; width: 100%; justify-items: inherit; }
+:host([kind='group']) { display: grid; gap: 0.25em; justify-items: inherit; }
 :host([kind='row']) { display: flex; gap: 0.75em; justify-content: center; flex-wrap: wrap; margin: 0.35em 0; }
-:host([kind='divider']) { width: 100%; height: 1px; margin: 0.5em 0; animation: none; background-image: none; }
+:host([kind='divider']) { width: 100%; min-width: 8em; height: 1px; margin: 0.5em 0; animation: none; background-image: none; }
 @keyframes a2ui-skeleton-shine {
   from { background-position: 150% 0; }
   to { background-position: -50% 0; }
@@ -167,9 +177,9 @@ export function A2uiSkeleton(
   }
   const range = WIDTHS[kind];
   if (range) {
-    const [min, max, unit] = range;
+    const [min, max] = range;
     const width = min + (max - min) * idFraction(props.componentId);
-    element.style.setProperty('--_width', `${Math.round(width * 10) / 10}${unit}`);
+    element.style.setProperty('--_width', `${Math.round(width * 10) / 10}em`);
   }
   return element;
 }

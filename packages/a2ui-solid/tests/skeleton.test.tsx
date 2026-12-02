@@ -67,7 +67,7 @@ describe('A2uiSkeleton', () => {
       A2uiSkeleton({componentId: id, kind: 'text'}).style.getPropertyValue('--_width');
     expect(width('line_a')).toBe(width('line_a'));
     expect(new Set(['line_a', 'line_b', 'line_c', 'line_d'].map(width)).size).toBeGreaterThan(1);
-    expect(width('line_a')).toMatch(/^\d+(\.\d)?%$/);
+    expect(width('line_a')).toMatch(/^\d+(\.\d)?em$/);
   });
 
   it('fills a group with stacked lines and a row with blocks side by side', () => {
