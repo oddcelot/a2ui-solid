@@ -169,9 +169,37 @@ export function readLocation(): {version: SpecVersion; id: string | undefined} {
   };
 }
 
+const surfaceIdOf = (message: Record<string, unknown>): unknown => {
+  const body = Object.entries(message).find(([key]) => key !== 'version')?.[1];
+  return body && typeof body === 'object'
+    ? (body as Record<string, unknown>)['surfaceId']
+    : undefined;
+};
+
+/**
+ * Moves each surface's first data model update to right after the surface is
+ * created, ahead of its components. Most examples send the data last, so
+ * streamed components would stay empty until the final message; with the
+ * data first, each component shows its values as soon as it arrives. Later
+ * data updates keep their place.
+ */
+function dataFirst(messages: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  const result = [...messages];
+  const surfaces = new Set(result.filter(m => 'createSurface' in m).map(surfaceIdOf));
+  for (const surfaceId of surfaces) {
+    const created = result.findIndex(m => 'createSurface' in m && surfaceIdOf(m) === surfaceId);
+    const data = result.findIndex(m => 'updateDataModel' in m && surfaceIdOf(m) === surfaceId);
+    if (data <= created + 1) continue;
+    const [update] = result.splice(data, 1);
+    result.splice(created + 1, 0, update!);
+  }
+  return result;
+}
+
 /**
  * Splits the components of an example into one message per component, so
- * they arrive one by one, the way a streaming agent sends them.
+ * they arrive one by one, the way a streaming agent sends them. The data
+ * model comes first (see `dataFirst`), so the surface fills in as it builds.
  */
 export function streamedMessages(
   messages: readonly Record<string, unknown>[],
@@ -197,5 +225,5 @@ export function streamedMessages(
       result.push(message);
     }
   }
-  return result;
+  return dataFirst(result);
 }
