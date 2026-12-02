@@ -26,3 +26,5 @@ pnpm dev         # run the explorer
 ## License
 
 Apache 2.0. See [`LICENSE`](LICENSE).
+
+Some files are copied or adapted from [a2ui-project/a2ui](https://github.com/a2ui-project/a2ui) (Apache 2.0). They keep their original copyright notice, and adapted files say so in their header.

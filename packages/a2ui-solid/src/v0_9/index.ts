@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for a2ui-solid.
  */
 
 // The root export renders v0.9, v0.9.1 and v1.0 surfaces. This path is an alias,
