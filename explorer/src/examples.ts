@@ -21,6 +21,9 @@ import {solidDemo} from './demo-catalog';
 /** A protocol version the explorer lists examples for. */
 export type SpecVersion = 'v0.9' | 'v1.0';
 
+/** The newest protocol version, shown when the URL names none. */
+export const LATEST_VERSION: SpecVersion = 'v1.0';
+
 /** One gallery entry: agent messages that build a surface. */
 export interface Example {
   /** The file name without `.json`; unique within a version's list. */
@@ -160,7 +163,8 @@ export function readLocation(): {version: SpecVersion; id: string | undefined} {
   }
   const version = new URLSearchParams(location.search).get('version');
   return {
-    version: version === '1.0' || version === 'v1.0' ? 'v1.0' : 'v0.9',
+    // Without a version in the URL, show the newest one.
+    version: version === '0.9' || version === 'v0.9' ? 'v0.9' : LATEST_VERSION,
     id: hash || undefined,
   };
 }
