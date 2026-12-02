@@ -49,7 +49,48 @@ interface LogEntry {
   readonly error: boolean;
 }
 
+/** How an example's messages are sent: all at once, at a fixed pace, or timed like a model's output. */
+type StreamMode = 'off' | 'steady' | 'realistic';
+const STREAM_MODES: readonly {
+  readonly id: StreamMode;
+  readonly label: string;
+  readonly title: string;
+}[] = [
+  {id: 'off', label: 'Off', title: 'Send all messages at once'},
+  {id: 'steady', label: 'Steady', title: 'Send one component every 350 ms'},
+  {
+    id: 'realistic',
+    label: 'Realistic',
+    title:
+      'Time each message by its size, at about 100 tokens per second, after a short wait for the first one',
+  },
+];
+
 const STREAM_DELAY_MS = 350;
+// Realistic mode: a model's time to its first token, then its output speed.
+const FIRST_TOKEN_DELAY_MS = 900;
+const TOKENS_PER_SECOND = 100;
+const CHARS_PER_TOKEN = 4;
+
+/**
+ * The part of a message a model writes for it. Stream mode wraps each component
+ * in its own `updateComponents` message; a model writes that wrapper once, so
+ * only the components count.
+ */
+function generatedText(message: Message): string {
+  const update = message['updateComponents'];
+  if (update && typeof update === 'object' && 'components' in update) {
+    return JSON.stringify(update.components);
+  }
+  return JSON.stringify(message);
+}
+
+/** The time a model takes to write `message`, with some variation, as real output is uneven. */
+function generationTime(message: Message): number {
+  const tokens = generatedText(message).length / CHARS_PER_TOKEN;
+  const jitter = 0.75 + Math.random() * 0.5;
+  return Math.max(40, (tokens / TOKENS_PER_SECOND) * 1000 * jitter);
+}
 const DEFAULT_PRIMARY_COLOR = '#1177ee';
 
 const CATALOGS = [demoCatalog, basicCatalogV1, demoCatalogV09, mcpCatalog as never];
@@ -104,7 +145,7 @@ function applyPrimaryColor(messages: readonly Message[], primaryColor: string): 
 interface SessionConfig {
   readonly example: Example;
   readonly messages: readonly Message[];
-  readonly stream: boolean;
+  readonly stream: StreamMode;
   readonly autoplay: boolean;
 }
 
@@ -171,7 +212,7 @@ function createRun(config: SessionConfig): Run {
     }
     cursor += batch.length;
   };
-  if (autoplay && !stream) process(messages.length);
+  if (autoplay && stream === 'off') process(messages.length);
 
   // Written from processor, timer and event callbacks, which can run while Solid renders.
   const [log, writeLog] = createSignal<readonly LogEntry[]>(logSink.initial, {
@@ -187,12 +228,29 @@ function createRun(config: SessionConfig): Run {
   };
 
   const start = () => {
-    if (!autoplay || !stream) return undefined;
-    const timer = setInterval(() => {
-      if (cursor >= messages.length) return clearInterval(timer);
-      send(1);
-    }, STREAM_DELAY_MS);
-    return () => clearInterval(timer);
+    if (!autoplay || stream === 'off') return undefined;
+    if (stream === 'steady') {
+      const timer = setInterval(() => {
+        if (cursor >= messages.length) return clearInterval(timer);
+        send(1);
+      }, STREAM_DELAY_MS);
+      return () => clearInterval(timer);
+    }
+    // Realistic: each message arrives once the model would have finished writing it.
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleNext = (extraDelay: number) => {
+      const next = messages[cursor];
+      if (!next) return;
+      timer = setTimeout(
+        () => {
+          send(1);
+          scheduleNext(0);
+        },
+        extraDelay + generationTime(next),
+      );
+    };
+    scheduleNext(FIRST_TOKEN_DELAY_MS);
+    return () => clearTimeout(timer);
   };
 
   return {
@@ -255,7 +313,7 @@ export function App() {
   const initial = readLocation();
   const [version, setVersion] = createSignal<SpecVersion>(initial.version);
   const [selectedId, setSelectedId] = createSignal(findExample(initial.version, initial.id).id);
-  const [stream, setStream] = createSignal(false);
+  const [stream, setStream] = createSignal<StreamMode>('off');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
@@ -291,7 +349,7 @@ export function App() {
     run();
     return {
       example: example(),
-      messages: stream() ? streamedMessages(coloredMessages()) : coloredMessages(),
+      messages: stream() === 'off' ? coloredMessages() : streamedMessages(coloredMessages()),
       stream: stream(),
       autoplay: autoplay(),
     };
@@ -535,15 +593,27 @@ export function App() {
           </div>
 
           <div class={styles.toggles}>
-            <Switch
-              label="Stream"
-              title="Send the components one by one, as a streaming agent does"
-              checked={stream()}
-              onChange={checked => {
-                setAutoplay(true);
-                setStream(checked);
-              }}
-            />
+            <div class={styles.labeledControl}>
+              <span id="stream-label">Stream</span>
+              <div class={styles.segmented} role="radiogroup" aria-labelledby="stream-label">
+                <For each={STREAM_MODES}>
+                  {mode => (
+                    <button
+                      role="radio"
+                      aria-checked={stream() === mode.id ? 'true' : 'false'}
+                      class={cx(styles.segment, stream() === mode.id && styles.segmentActive)}
+                      title={mode.title}
+                      onClick={() => {
+                        setAutoplay(true);
+                        setStream(mode.id);
+                      }}
+                    >
+                      {mode.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
             <Switch
               label="Skeletons"
               title="Show skeletons for components that have not arrived yet, and errors for broken ones"
