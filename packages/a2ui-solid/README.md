@@ -80,6 +80,32 @@ processor.processMessages(messages);
 - `pending` covers components that have not arrived, and the root before it arrives. It also applies inside the basic catalog's containers (Card, Column, Row, ...), which ask the surface for a fallback for each child they cannot render. List leaves such children out instead. The surface's root waits inside a Solid `<Loading>`; components below it never suspend, so streamed components show as soon as they arrive.
 - `error` covers unknown component types, cycles, unresolved child references, and errors thrown while rendering (`error.type` is `'render-error'`). Each surface has its own `<Errored>` boundary: an error is reported through the surface's `onError` channel as `RENDER_ERROR` and does not stop the rest of the app.
 
+### Skeletons
+
+`skeletonFallbacks` shows a skeleton for every component that has not arrived, so a streamed surface builds up in place:
+
+```tsx
+import {A2uiSurface, skeletonFallbacks} from 'a2ui-solid';
+
+<A2uiSurface
+  surface={surface}
+  fallbacks={{...skeletonFallbacks, error: info => <MyError {...info} />}}
+/>;
+```
+
+A pending component has no type yet, so `skeletonKind` picks the shape from its id and from the component that holds it:
+
+1. An id that names a shape gives that shape: `player_image` is an image, `user_avatar` an avatar, `status_icon` an icon, `submit_button` a button, `player_name` a title, `section_divider` a divider.
+2. An id that names a container gives a few parts: `main_column` or `player_details` is three stacked lines, `stats_row` three blocks side by side.
+3. Otherwise the surface's root is a block, a child of a Row a short inline block, and anything else a line of text.
+
+`A2uiSkeleton` renders one skeleton as an `<a2ui-skeleton>` element; pass `kind` to choose the shape yourself. The element carries its own styles, takes its tone from the text color around it, and is hidden from assistive technology. Its shimmer stops under `prefers-reduced-motion`. Theme it with these CSS custom properties:
+
+1. `--a2ui-skeleton-color`: the fill.
+2. `--a2ui-skeleton-shine`: the moving highlight.
+3. `--a2ui-skeleton-radius`: the corner radius.
+4. `--a2ui-skeleton-duration`: the time of one shimmer pass.
+
 ## Defining Custom Components
 
 ### 1. Define the Component API
@@ -217,6 +243,24 @@ This section is for people who change the renderer.
 - Keep web_core objects (`ComponentNode`, `SurfaceModel`, bindings) out of Solid stores.
 - Ref callbacks only capture elements; cleanup belongs to the owning component.
 - The renderer never calls `node.dispose()`; it disposes its `NodeResolver` and subscriptions.
+
+### Layout rules for components and skeletons
+
+A component keeps its shape in any container. Its size comes from the component; the container only decides where it goes. Two bugs led to this rule: a round avatar that turned oval in a Row, and skeleton lines that collapsed to a few pixels in a Column that takes its width from its content. Both looked correct alone in a full-width card.
+
+When you write a component or a skeleton shape:
+
+1. A fixed shape never shrinks. Give anything with a defined size (avatar, icon, button) `flex-shrink: 0`, or a flex Row squeezes it when a sibling wants more room.
+2. A fluid shape carries its own width and is only capped by its container. Use `em`, `px` or the content's own size with `max-width: 100%`. Do not use percentages: a container that takes its width from its content has no width to give, and the percentage collapses.
+3. A skeleton has the size of the component it stands for. The avatar skeleton is 40px because the basic catalog's avatar is 40px. If the sizes differ, the layout jumps when the component arrives.
+4. Check the component where layouts break: in a Row next to text, in a Column that takes its width from its content, and at every step of a streamed surface, not only in the finished one.
+
+When a component renders with the wrong shape:
+
+1. Measure it in the browser and compare the drawn size with the intended size.
+2. Go up to the nearest flex container or content-sized container, and find the rule that lets the size change. So far it was `flex-shrink: 1`, `max-width: 100%` or a percentage width every time.
+3. Fix the component's own styles, not the page that shows the bug. A fix in the page leaves the bug in every other app.
+4. Check the fix at every step of a streamed surface.
 
 ## Security
 
