@@ -75,14 +75,14 @@ const STREAM_ORDERS: readonly {
   readonly title: string;
 }[] = [
   {
-    id: 'build',
-    label: 'Build up',
-    title: 'Send the data first, then the components one by one',
-  },
-  {
     id: 'shell',
     label: 'Shell first',
     title: 'Send all components in one message, then the data one field at a time',
+  },
+  {
+    id: 'build',
+    label: 'Build up',
+    title: 'Send the data first, then the components one by one',
   },
 ];
 
@@ -115,9 +115,13 @@ const DEFAULT_PRIMARY_COLOR = '#1177ee';
 
 const CATALOGS = [demoCatalog, basicCatalogV1, demoCatalogV09, mcpCatalog as never];
 
-// Pending components show skeletons from a2ui-solid; broken ones a short error.
+// Before the root arrives, a block skeleton stands in for the surface. Other pending
+// components show nothing: their size is unknown, and a guessed shape misleads (values
+// that are missing inside real components have their own placeholders). Broken
+// components show a short error.
 const fallbacks: A2uiFallbacks = {
-  ...skeletonFallbacks,
+  pending: info =>
+    info.parentComponentType === undefined ? skeletonFallbacks.pending?.(info) : undefined,
   error: info => (
     <div class="fallback fallback--error" role="note">
       <span class="material-symbols-outlined" aria-hidden="true">
@@ -334,7 +338,7 @@ export function App() {
   const [version, setVersion] = createSignal<SpecVersion>(initial.version);
   const [selectedId, setSelectedId] = createSignal(findExample(initial.version, initial.id).id);
   const [stream, setStream] = createSignal<StreamMode>('off');
-  const [order, setOrder] = createSignal<StreamOrder>('build');
+  const [order, setOrder] = createSignal<StreamOrder>('shell');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
