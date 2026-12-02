@@ -24,10 +24,11 @@ pnpm dev         # run the explorer
 
 Lint and format settings live in the root `vite.config.ts`.
 
-`patches/` holds a pnpm patch for `@a2ui/web_core` 0.17.0, used only inside this repository (the published package depends on stock `web_core`). It adds two changes that are not released upstream yet:
+`patches/` holds a pnpm patch for `@a2ui/web_core` 0.17.0, used only inside this repository (the published package depends on stock `web_core`). It adds three changes that are not released upstream:
 
 1. The fallback request from [a2ui-project/a2ui#4500](https://github.com/a2ui-project/a2ui/issues/4500), so skeletons show inside basic catalog containers.
 2. Avatar and icon images keep their size in a Row, instead of shrinking into an oval.
+3. Text and Image show a placeholder while the data they are bound to has not arrived. This is a trial for the playground's "Shell first" stream order and is not proposed upstream yet.
 
 Remove each part once a `web_core` release includes it.
 

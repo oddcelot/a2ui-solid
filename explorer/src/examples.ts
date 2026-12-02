@@ -227,3 +227,58 @@ export function streamedMessages(
   }
   return dataFirst(result);
 }
+
+/** Flattens a data model value into one `[path, value]` per field; arrays stay whole. */
+function dataFields(value: unknown, path: string): [string, unknown][] {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const entries = Object.entries(value);
+    if (entries.length > 0) {
+      return entries.flatMap(([key, child]) =>
+        dataFields(child, `${path}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`),
+      );
+    }
+  }
+  return [[path || '/', value]];
+}
+
+/**
+ * Orders an example "shell first": the surface, then all its components in
+ * one message, then the data one field at a time. The whole structure shows
+ * at once, with the real components in their real places, and each value
+ * fills in as it arrives. A data update sent before the components moves to
+ * right after them.
+ */
+export function shellFirstMessages(
+  messages: readonly Record<string, unknown>[],
+): Record<string, unknown>[] {
+  const result: Record<string, unknown>[] = [];
+  // Data updates waiting for their surface's components.
+  const early = new Map<unknown, Record<string, unknown>[]>();
+  const hasShell = new Set<unknown>();
+  const splitData = (message: Record<string, unknown>): Record<string, unknown>[] => {
+    const update = message['updateDataModel'] as Record<string, unknown>;
+    const base = typeof update['path'] === 'string' && update['path'] !== '/' ? update['path'] : '';
+    return dataFields(update['value'], base).map(([path, value]) => ({
+      ...message,
+      updateDataModel: {...update, path, value},
+    }));
+  };
+  for (const message of messages) {
+    const surfaceId = surfaceIdOf(message);
+    if ('updateDataModel' in message) {
+      if (hasShell.has(surfaceId)) result.push(...splitData(message));
+      else early.set(surfaceId, [...(early.get(surfaceId) ?? []), message]);
+      continue;
+    }
+    result.push(message);
+    const create = message['createSurface'] as Record<string, unknown> | undefined;
+    if ('updateComponents' in message || create?.['components']) {
+      hasShell.add(surfaceId);
+      for (const waiting of early.get(surfaceId) ?? []) result.push(...splitData(waiting));
+      early.delete(surfaceId);
+    }
+  }
+  // A surface that never got components still gets its data.
+  for (const waiting of early.values()) result.push(...waiting.flatMap(splitData));
+  return result;
+}

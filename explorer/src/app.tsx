@@ -31,6 +31,7 @@ import {
   type Example,
   findExample,
   readLocation,
+  shellFirstMessages,
   type SpecVersion,
   streamedMessages,
 } from './examples';
@@ -63,6 +64,25 @@ const STREAM_MODES: readonly {
     label: 'Realistic',
     title:
       'Time each message by its size, at about 100 tokens per second, after a short wait for the first one',
+  },
+];
+
+/** What arrives first when streaming: components one by one with their data, or the whole shell. */
+type StreamOrder = 'build' | 'shell';
+const STREAM_ORDERS: readonly {
+  readonly id: StreamOrder;
+  readonly label: string;
+  readonly title: string;
+}[] = [
+  {
+    id: 'build',
+    label: 'Build up',
+    title: 'Send the data first, then the components one by one',
+  },
+  {
+    id: 'shell',
+    label: 'Shell first',
+    title: 'Send all components in one message, then the data one field at a time',
   },
 ];
 
@@ -314,6 +334,7 @@ export function App() {
   const [version, setVersion] = createSignal<SpecVersion>(initial.version);
   const [selectedId, setSelectedId] = createSignal(findExample(initial.version, initial.id).id);
   const [stream, setStream] = createSignal<StreamMode>('off');
+  const [order, setOrder] = createSignal<StreamOrder>('build');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
@@ -349,7 +370,12 @@ export function App() {
     run();
     return {
       example: example(),
-      messages: stream() === 'off' ? coloredMessages() : streamedMessages(coloredMessages()),
+      messages:
+        stream() === 'off'
+          ? coloredMessages()
+          : order() === 'shell'
+            ? shellFirstMessages(coloredMessages())
+            : streamedMessages(coloredMessages()),
       stream: stream(),
       autoplay: autoplay(),
     };
@@ -613,6 +639,26 @@ export function App() {
                   )}
                 </For>
               </div>
+              <Show when={stream() !== 'off'}>
+                <div class={styles.segmented} role="radiogroup" aria-label="Stream order">
+                  <For each={STREAM_ORDERS}>
+                    {item => (
+                      <button
+                        role="radio"
+                        aria-checked={order() === item.id ? 'true' : 'false'}
+                        class={cx(styles.segment, order() === item.id && styles.segmentActive)}
+                        title={item.title}
+                        onClick={() => {
+                          setAutoplay(true);
+                          setOrder(item.id);
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
             </div>
             <Switch
               label="Skeletons"

@@ -74,10 +74,26 @@ index eadc61e496eb1cbd84f196785af422262c91ecc5..8db245c2d81e60f222a1014aa18edc0e
      }
      /**
 diff --git a/src/universal/basic_catalog/components/Image.js b/src/universal/basic_catalog/components/Image.js
-index 379f0e9b446bf7c9b2b0f8f0ab77f5e8895b2308..a8efce10fbbe4d2fd5c4b4442a7052720f99c6dc 100644
+index 379f0e9b446bf7c9b2b0f8f0ab77f5e8895b2308..c7297b6aa87aeb1b0a5a0b54acc97cec00df0d1d 100644
 --- a/src/universal/basic_catalog/components/Image.js
 +++ b/src/universal/basic_catalog/components/Image.js
-@@ -75,6 +75,12 @@ A2uiImageElement.styles = css `
+@@ -35,6 +35,15 @@ export class A2uiImageElement extends BasicCatalogA2uiLitElement {
+         const fit = FIT_MAP[rawFit] ?? rawFit;
+         const safeUrl = sanitizeMediaUrl(props.url);
+         const altText = props.accessibility?.label ?? props.description ?? '';
++        // The URL is bound to data that has no value yet: show a placeholder with the
++        // variant's own size, so the image takes its place without moving anything.
++        const authoredUrl = this.context?.componentModel?.properties?.url;
++        if (!safeUrl && authoredUrl && typeof authoredUrl === 'object') {
++            return html `<span
++        class="a2ui-image a2ui-image-${variant} a2ui-pending"
++        aria-hidden="true"
++      ></span>`;
++        }
+         return html `<img
+       src=${safeUrl ?? nothing}
+       alt=${altText}
+@@ -75,6 +84,45 @@ A2uiImageElement.styles = css `
        height: var(--a2ui-image-avatar-size, 40px);
        border-radius: 50%;
      }
@@ -87,9 +103,149 @@ index 379f0e9b446bf7c9b2b0f8f0ab77f5e8895b2308..a8efce10fbbe4d2fd5c4b4442a705272
 +    :host:has(> .a2ui-image-icon) {
 +      flex-shrink: 0;
 +    }
++
++    /* A value that is bound to data which has not arrived yet. */
++    .a2ui-pending {
++      background-color: var(--a2ui-skeleton-color, color-mix(in srgb, currentColor 12%, transparent));
++      background-image: linear-gradient(90deg, transparent 0, var(--a2ui-skeleton-shine, color-mix(in srgb, currentColor 7%, transparent)) 50%, transparent 100%);
++      background-size: 200% 100%;
++      background-repeat: no-repeat;
++      animation: a2ui-pending-shine var(--a2ui-skeleton-duration, 1.6s) cubic-bezier(0.4, 0, 0.2, 1) infinite;
++    }
++    @keyframes a2ui-pending-shine {
++      from { background-position: 150% 0; }
++      to { background-position: -50% 0; }
++    }
++    @media (prefers-reduced-motion: reduce) {
++      .a2ui-pending { animation: none; background-image: none; }
++    }
++    span.a2ui-image.a2ui-pending {
++      width: 100%;
++      aspect-ratio: 16 / 10;
++    }
++    span.a2ui-image.a2ui-image-icon.a2ui-pending,
++    span.a2ui-image.a2ui-image-avatar.a2ui-pending {
++      aspect-ratio: 1;
++    }
++    span.a2ui-image.a2ui-image-icon.a2ui-pending {
++      width: var(--a2ui-image-icon-size, 24px);
++    }
++    span.a2ui-image.a2ui-image-avatar.a2ui-pending {
++      width: var(--a2ui-image-avatar-size, 40px);
++    }
++    span.a2ui-image.a2ui-image-header.a2ui-pending {
++      aspect-ratio: auto;
++    }
      .a2ui-image.a2ui-image-smallFeature {
        max-width: var(--a2ui-image-small-feature-size, 100px);
      }
+diff --git a/src/universal/basic_catalog/components/Text.js b/src/universal/basic_catalog/components/Text.js
+index 332a6c3d0cd28627a39bb87912fdb05fa54f418a..014e420b3392aaf71320e1848da3a355862a9393 100644
+--- a/src/universal/basic_catalog/components/Text.js
++++ b/src/universal/basic_catalog/components/Text.js
+@@ -34,34 +34,46 @@ export class A2uiBasicTextElement extends BasicCatalogA2uiLitElement {
+         const variant = props.variant || 'body';
+         const text = typeof props.text === 'string' ? props.text : String(props.text ?? '');
+         const flexStyle = typeof props.weight === 'number' ? `flex: ${props.weight};` : nothing;
++        // The text is bound to data (a path or a function call) that has no value yet:
++        // a placeholder bar goes where the text would be, inside the same elements, so
++        // the line has its real height and nothing moves when the value arrives.
++        const authoredText = this.context?.componentModel?.properties?.text;
++        const pending = text === '' && !!authoredText && typeof authoredText === 'object';
++        const isCall = pending && ('@call' in authoredText || 'call' in authoredText);
++        const bar = html `<span
++        class="a2ui-pending"
++        style=${isCall ? '--a2ui-pending-text-width: 3.5em' : nothing}
++        aria-hidden="true"
++      ></span
++      >&#8203;`;
+         const a11yLabel = getAccessibilityLabel(props.accessibility);
+         const a11yDescription = getAccessibilityDescription(props.accessibility);
+         if (NON_MARKDOWN_VARIANTS.has(variant)) {
+-            let content = html `${text}`;
++            let content = html `${pending ? bar : text}`;
+             switch (variant) {
+                 case 'h1':
+                     content = html `<h1 aria-label=${a11yLabel} aria-description=${a11yDescription}>
+-            ${text}
++            ${pending ? bar : text}
+           </h1>`;
+                     break;
+                 case 'h2':
+                     content = html `<h2 aria-label=${a11yLabel} aria-description=${a11yDescription}>
+-            ${text}
++            ${pending ? bar : text}
+           </h2>`;
+                     break;
+                 case 'h3':
+                     content = html `<h3 aria-label=${a11yLabel} aria-description=${a11yDescription}>
+-            ${text}
++            ${pending ? bar : text}
+           </h3>`;
+                     break;
+                 case 'h4':
+                     content = html `<h4 aria-label=${a11yLabel} aria-description=${a11yDescription}>
+-            ${text}
++            ${pending ? bar : text}
+           </h4>`;
+                     break;
+                 case 'h5':
+                     content = html `<h5 aria-label=${a11yLabel} aria-description=${a11yDescription}>
+-            ${text}
++            ${pending ? bar : text}
+           </h5>`;
+                     break;
+                 case 'caption':
+@@ -71,14 +83,14 @@ export class A2uiBasicTextElement extends BasicCatalogA2uiLitElement {
+             role=${a11yLabel !== nothing ? 'note' : nothing}
+             aria-label=${a11yLabel}
+             aria-description=${a11yDescription}
+-            ><em>${text}</em></span
++            ><em>${pending ? bar : text}</em></span
+           >`;
+             }
+             return html `<span class="a2ui-text a2ui-text-${variant}" style=${flexStyle}
+         >${content}</span
+       >`;
+         }
+-        const renderedMarkdown = markdown(text, this.markdownRenderer);
++        const renderedMarkdown = pending ? html `<p>${bar}</p>` : markdown(text, this.markdownRenderer);
+         return html `<span
+       class="a2ui-text a2ui-text-${variant}"
+       style=${flexStyle}
+@@ -164,6 +176,32 @@ A2uiBasicTextElement.styles = css `
+     .a2ui-text p {
+       line-height: var(--a2ui-line-height-body, 1.5);
+     }
++
++    /* A value that is bound to data which has not arrived yet. */
++    .a2ui-pending {
++      background-color: var(--a2ui-skeleton-color, color-mix(in srgb, currentColor 12%, transparent));
++      background-image: linear-gradient(90deg, transparent 0, var(--a2ui-skeleton-shine, color-mix(in srgb, currentColor 7%, transparent)) 50%, transparent 100%);
++      background-size: 200% 100%;
++      background-repeat: no-repeat;
++      animation: a2ui-pending-shine var(--a2ui-skeleton-duration, 1.6s) cubic-bezier(0.4, 0, 0.2, 1) infinite;
++    }
++    @keyframes a2ui-pending-shine {
++      from { background-position: 150% 0; }
++      to { background-position: -50% 0; }
++    }
++    @media (prefers-reduced-motion: reduce) {
++      .a2ui-pending { animation: none; background-image: none; }
++    }
++    .a2ui-text .a2ui-pending {
++      display: inline-block;
++      width: var(--a2ui-pending-text-width, 7em);
++      max-width: 100%;
++      height: 0.7em;
++      border-radius: var(--a2ui-skeleton-radius, 6px);
++    }
++    .a2ui-text.a2ui-text-caption .a2ui-pending {
++      width: var(--a2ui-pending-text-width, 5em);
++    }
+     .a2ui-text.a2ui-text-caption {
+       font-size: var(--a2ui-font-size-xs);
+       color: var(--a2ui-text-caption-color, light-dark(#666, #aaa));
 diff --git a/src/universal/fallback_request.d.ts b/src/universal/fallback_request.d.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..86d3967a942b5c07e1a8af60a921dba99c710f98
