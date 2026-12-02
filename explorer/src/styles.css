@@ -25,6 +25,17 @@ body {
   color: #f1f5f9;
 }
 
+/*
+ * Fixed-size images (avatars and icons) keep their size in a Row. The basic
+ * catalog lets the <a2ui-image> flex item shrink, and its img follows with
+ * max-width: 100%, so a round avatar next to text turns into an oval. This
+ * belongs in @a2ui/web_core's Image styles; until it is fixed there, the
+ * playground sets it.
+ */
+a2ui-image:has(> img.a2ui-image-avatar, > img.a2ui-image-icon) {
+  flex-shrink: 0;
+}
+
 /* The error fallback the playground passes to A2uiSurface; pending components use skeletons. */
 .fallback--error {
   display: flex;
