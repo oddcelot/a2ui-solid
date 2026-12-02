@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Installs Vite+, Node.js and pnpm, then runs `vp install`.
+      # Installs Vite+, Node.js (devEngines.runtime in package.json) and pnpm,
+      # then runs `vp install`.
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: "24"
           cache: true
       # The explorer type-checks against the package's built types.
       - run: vp run build

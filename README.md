@@ -12,7 +12,7 @@ The package is in [`packages/a2ui-solid`](packages/a2ui-solid). Its README cover
 
 ## Development
 
-The repository uses [Vite+](https://viteplus.dev/) (`vp`) for building, testing, linting and formatting, and pnpm as the package manager. It needs Node 22.18, 24.11, or 26 or later.
+The repository uses [Vite+](https://viteplus.dev/) (`vp`) for building, testing, linting and formatting, and pnpm as the package manager. It uses Node 26, set in `devEngines.runtime` in `package.json`; pnpm and Vite+ download it if needed.
 
 ```bash
 pnpm install

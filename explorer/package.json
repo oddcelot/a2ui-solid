@@ -23,8 +23,5 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "vite": "catalog:",
     "vite-plus": "catalog:"
-  },
-  "engines": {
-    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   }
 }
