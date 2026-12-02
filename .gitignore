@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.tsbuildinfo
+explorer/public/a2ui-sandbox/
+.DS_Store
