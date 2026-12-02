@@ -23,6 +23,12 @@ export {
   trackA2uiEvent,
   useSignalValue,
 } from './reactivity/bridge';
+export {
+  A2uiSkeleton,
+  type A2uiSkeletonKind,
+  skeletonFallbacks,
+  skeletonKind,
+} from './skeleton/skeleton';
 export {A2uiSurface, type A2uiSurfaceProps} from './surface/a2ui-surface';
 export {
   type A2uiErrorInfo,

@@ -17,3 +17,5 @@ peerDependencyRules:
     - vitest
   allowedVersions:
     vitest: "*"
+patchedDependencies:
+  "@a2ui/web_core@0.17.0": patches/@a2ui__web_core@0.17.0.patch

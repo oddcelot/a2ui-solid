@@ -25,29 +25,21 @@ body {
   color: #f1f5f9;
 }
 
-/* Fallbacks the explorer passes to A2uiSurface. */
-.fallback {
+/* The error fallback the playground passes to A2uiSurface; pending components use skeletons. */
+.fallback--error {
   display: flex;
   gap: 6px;
   align-items: center;
-  font-size: 0.8rem;
-  border-radius: 4px;
   padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(248, 113, 113, 0.12);
+  color: #fecaca;
+  font-size: 0.8rem;
 }
 
-.fallback .material-symbols-outlined {
+.fallback--error .material-symbols-outlined {
   font-size: 18px;
-}
-
-.fallback--pending {
-  color: #94a3b8;
-  background: repeating-linear-gradient(-45deg, #1e293b, #1e293b 6px, #334155 6px, #334155 12px);
-}
-
-.fallback--error {
-  color: #fca5a5;
-  background: #7f1d1d;
-  border: 1px solid #b91c1c;
+  color: #f87171;
 }
 
 /* Solid demo components. */

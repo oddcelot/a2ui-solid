@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vite-plus/test';
 
 const RUNTIME_EXPORTS = [
+  'A2uiSkeleton',
   'A2uiSolidHost',
   'A2uiSurface',
   'MarkdownComponentContext',
@@ -17,6 +18,8 @@ const RUNTIME_EXPORTS = [
   'fromA2uiEvent',
   'fromA2uiSignal',
   'fromA2uiSignalWhen',
+  'skeletonFallbacks',
+  'skeletonKind',
   'toWebComponent',
   'trackA2uiEvent',
   'useA2uiSurface',

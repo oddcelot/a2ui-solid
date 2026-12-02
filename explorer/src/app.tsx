@@ -17,6 +17,7 @@ import {
   createSurfaces,
   fromA2uiSignal,
   MarkdownContext,
+  skeletonFallbacks,
   type SolidCatalogComponent,
 } from 'a2ui-solid';
 import {compareSemVer, MessageProcessor, type SurfaceModel} from '@a2ui/web_core';
@@ -53,15 +54,18 @@ const DEFAULT_PRIMARY_COLOR = '#1177ee';
 
 const CATALOGS = [demoCatalog, basicCatalogV1, demoCatalogV09, mcpCatalog as never];
 
+// Pending components show skeletons from a2ui-solid; broken ones a short error.
 const fallbacks: A2uiFallbacks = {
-  pending: info => (
-    <div class="fallback fallback--pending">
-      <span class="material-symbols-outlined">hourglass_top</span> waiting for “{info.componentId}”
-    </div>
-  ),
+  ...skeletonFallbacks,
   error: info => (
-    <div class="fallback fallback--error">
-      <span class="material-symbols-outlined">error</span> {info.componentId}: {info.error.type}
+    <div class="fallback fallback--error" role="note">
+      <span class="material-symbols-outlined" aria-hidden="true">
+        error
+      </span>
+      <span>
+        {info.componentId}: {info.error.type}
+        {info.error.componentType ? ` (${info.error.componentType})` : ''}
+      </span>
     </div>
   ),
 };
@@ -541,8 +545,8 @@ export function App() {
               }}
             />
             <Switch
-              label="Fallbacks"
-              title="Show fallbacks for pending and failed components"
+              label="Skeletons"
+              title="Show skeletons for components that have not arrived yet, and errors for broken ones"
               checked={showFallbacks()}
               onChange={setShowFallbacks}
             />
