@@ -22,6 +22,8 @@ import {
 import {compareSemVer, MessageProcessor, type SurfaceModel} from '@a2ui/web_core';
 import {basicCatalog as basicCatalogV1} from '@a2ui/web_core/catalogs/basic/v1';
 import styles from './app.module.css';
+import {Sidebar} from './sidebar';
+import {CodeEditor, CodeView, cx, Icon, Switch} from './ui';
 import {demoCatalog, demoCatalogV09} from './demo-catalog';
 import {
   EXAMPLES,
@@ -63,10 +65,6 @@ const fallbacks: A2uiFallbacks = {
     </div>
   ),
 };
-
-/** Joins the class names that are set. */
-const cx = (...names: (string | false | null | undefined)[]): string =>
-  names.filter(Boolean).join(' ');
 
 function formatTime(date: Date): string {
   const pad = (n: number, len = 2) => String(n).padStart(len, '0');
@@ -204,103 +202,48 @@ function createRun(config: SessionConfig): Run {
   };
 }
 
-function readStoredFlag(key: string): boolean {
+/** A value kept in localStorage, for layout preferences. */
+function createStored<T>(
+  key: string,
+  fallback: T,
+  parse: (text: string) => T | undefined,
+): [Accessor<T>, (value: T) => void] {
+  let initial = fallback;
   try {
-    return localStorage.getItem(key) === 'true';
+    const text = localStorage.getItem(key);
+    if (text !== null) initial = parse(text) ?? fallback;
   } catch {
-    return false;
+    // Storage can be unavailable; the value still works for this page.
   }
+  // Boxed: Solid reads a function passed to createSignal as a computation.
+  const [box, setBox] = createSignal({value: initial});
+  const store = (next: T) => {
+    setBox({value: next});
+    try {
+      localStorage.setItem(key, String(next));
+    } catch {
+      // See above.
+    }
+  };
+  return [() => box().value, store];
 }
 
-/** A boolean signal kept in localStorage, for layout preferences. */
-function createStoredFlag(key: string): [Accessor<boolean>, () => void] {
-  const [value, setValue] = createSignal(readStoredFlag(key));
-  const toggle = () =>
-    void setValue(previous => {
-      try {
-        localStorage.setItem(key, String(!previous));
-      } catch {
-        // Storage can be unavailable; the flag still works for this page.
-      }
-      return !previous;
-    });
-  return [value, toggle];
-}
+const parseFlag = (text: string) => text === 'true';
 
-/** A chevron pointing left or right, as in the React explorer. */
-function Chevron(props: {readonly direction: 'left' | 'right'; readonly size: number}) {
-  return (
-    <svg
-      width={props.size}
-      height={props.size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <polyline points={props.direction === 'left' ? '15 18 9 12 15 6' : '9 18 15 12 9 6'} />
-    </svg>
-  );
-}
+type PanelTab = 'surface' | 'data' | 'messages' | 'actions';
+const PANEL_TABS: readonly PanelTab[] = ['surface', 'data', 'messages', 'actions'];
+const PANEL_MIN_HEIGHT = 140;
 
-/** A foldable section of the inspector. */
-function InspectorSection(props: {
-  readonly title: string;
-  readonly sectionClass: string | undefined;
-  readonly folded: boolean;
-  readonly onToggle: () => void;
-  readonly actions: JSX.Element;
-  readonly children: JSX.Element;
-}) {
-  return (
-    <div class={cx(styles.inspectorSection, props.sectionClass, props.folded && styles.folded)}>
-      <div
-        class={styles.inspectorHeader}
-        role="button"
-        tabindex={0}
-        aria-expanded={props.folded ? 'false' : 'true'}
-        onClick={() => props.onToggle()}
-        onKeyDown={event => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            props.onToggle();
-          }
-        }}
-      >
-        <div class={styles.headerLeft}>
-          <span class={cx(styles.toggleIcon, !props.folded && styles.expanded)}>
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </span>
-          <h4 class={styles.sectionTitle}>{props.title}</h4>
-        </div>
-        <div>{props.actions}</div>
-      </div>
-      <Show when={!props.folded}>
-        <div class={styles.inspectorBody}>{props.children}</div>
-      </Show>
-    </div>
-  );
-}
+/** The kind of an A2UI message: its key besides `version`, such as `createSurface`. */
+const messageKind = (message: Message): string =>
+  Object.keys(message).find(key => key !== 'version') ?? 'message';
 
 function ErrorMessage(props: {readonly message: string}) {
   return (
-    <div class={styles.errorMessage}>
-      <span>⚠️</span>
+    <p class={styles.errorMessage} role="alert">
+      <Icon name="error" />
       <span>{props.message}</span>
-    </div>
+    </p>
   );
 }
 
@@ -313,7 +256,7 @@ export function App() {
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
   const [primaryColor, setPrimaryColor] = createSignal(DEFAULT_PRIMARY_COLOR);
-  // The example's messages with the create surface message edited in the inspector.
+  // The example's messages with the create surface message edited in the panel.
   const [customMessages, setCustomMessages] = createSignal<readonly Message[] | null>(null);
   const [surfaceDraft, setSurfaceDraft] = createSignal<string | null>(null);
   const [surfaceError, setSurfaceError] = createSignal<string | null>(null);
@@ -321,12 +264,15 @@ export function App() {
   const [invalidModels, setInvalidModels] = createSignal<
     readonly SurfaceModel<SolidCatalogComponent>[]
   >([]);
-  const [navHidden, toggleNav] = createStoredFlag('solidExplorer.navHidden');
-  const [inspectorHidden, toggleInspector] = createStoredFlag('solidExplorer.inspectorHidden');
-  const [surfaceFolded, toggleSurface] = createStoredFlag('solidExplorer.surfaceMessageFolded');
-  const [dataFolded, toggleData] = createStoredFlag('solidExplorer.dataModelFolded');
-  const [eventsFolded, toggleEvents] = createStoredFlag('solidExplorer.eventsLogFolded');
-  const [sentOpen, toggleSent] = createStoredFlag('solidExplorer.messagesSentOpen');
+  const [sidebarOpen, setSidebarOpen] = createStored('playground.sidebarOpen', true, parseFlag);
+  const [panelOpen, setPanelOpen] = createStored('playground.panelOpen', true, parseFlag);
+  const [panelHeight, setPanelHeight] = createStored('playground.panelHeight', 320, text => {
+    const height = Number(text);
+    return Number.isFinite(height) ? Math.max(PANEL_MIN_HEIGHT, height) : undefined;
+  });
+  const [tab, setTab] = createStored<PanelTab>('playground.panelTab', 'surface', text =>
+    PANEL_TABS.includes(text as PanelTab) ? (text as PanelTab) : undefined,
+  );
 
   const examples = createMemo(() => EXAMPLES[version()]);
   const example = createMemo(() => findExample(version(), selectedId()));
@@ -357,7 +303,6 @@ export function App() {
     setRun(r => r + 1);
   };
 
-  let navList: HTMLDivElement | undefined;
   // The URL is `?version=1.0#<file-stem>`, as in the React explorer.
   createEffect(
     () => ({version: version(), id: example().id}),
@@ -366,9 +311,6 @@ export function App() {
       url.searchParams.set('version', selected.version === 'v1.0' ? '1.0' : '0.9');
       url.hash = selected.id;
       if (url.href !== location.href) history.replaceState(null, '', url);
-      navList
-        ?.querySelector(`.${styles.active}`)
-        ?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     },
   );
 
@@ -392,7 +334,9 @@ export function App() {
   const changeVersion = (nextVersion: SpecVersion) => {
     if (nextVersion !== version()) show(nextVersion, example().filename);
   };
-  // 'j' and 'k' step through the examples, as in the React explorer.
+
+  let searchInput: HTMLInputElement | undefined;
+  // 'j' and 'k' step through the examples, as in the React explorer; '/' searches.
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
     if (
@@ -402,6 +346,12 @@ export function App() {
       event.shiftKey ||
       (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
     ) {
+      return;
+    }
+    if (event.key === '/') {
+      event.preventDefault();
+      setSidebarOpen(true);
+      queueMicrotask(() => searchInput?.focus());
       return;
     }
     if (event.key !== 'j' && event.key !== 'k') return;
@@ -452,176 +402,226 @@ export function App() {
       .surfaces()
       .some(surface => invalidModels().includes(surface));
 
-  const canAdvance = () => current().sent() < current().messages.length;
+  const sent = () => current().sent();
+  const total = () => current().messages.length;
+  const canAdvance = () => sent() < total();
+  const errorCount = () =>
+    current()
+      .log()
+      .filter(entry => entry.error).length;
+
+  // Dragging the panel's top edge resizes it; the size is kept between visits.
+  const startResize = (event: PointerEvent & {currentTarget: HTMLElement}) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const startY = event.clientY;
+    const startHeight = panelHeight();
+    handle.setPointerCapture(event.pointerId);
+    const move = (moveEvent: PointerEvent) => {
+      const max = Math.max(PANEL_MIN_HEIGHT, window.innerHeight - 220);
+      const height = startHeight + startY - moveEvent.clientY;
+      setPanelHeight(Math.round(Math.min(max, Math.max(PANEL_MIN_HEIGHT, height))));
+    };
+    const stop = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  };
+  const resizeWithKeys = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const step = event.key === 'ArrowUp' ? 24 : -24;
+    setPanelHeight(Math.max(PANEL_MIN_HEIGHT, panelHeight() + step));
+  };
+
+  const openTab = (next: PanelTab) => {
+    setTab(next);
+    setPanelOpen(true);
+  };
 
   return (
     <div class={styles.app}>
-      <main class={styles.main}>
-        {/* Left column: the examples. */}
-        <nav
-          class={cx(styles.navPane, navHidden() && styles.collapsed)}
-          aria-label="Examples Navigation"
-        >
-          <div class={styles.navHeader}>
-            <h3 class={styles.navHeaderTitle}>Examples</h3>
-            <button
-              class={cx(styles.iconBtn, styles.collapseLeftBtn)}
-              onClick={toggleNav}
-              title="Collapse sidebar"
-              aria-label="Collapse sidebar"
-            >
-              <Chevron direction="left" size={14} />
-            </button>
+      {/* The header stays in place and holds every playback and display setting. */}
+      <header class={styles.header}>
+        <div class={styles.headerStart}>
+          <button
+            class={styles.iconButton}
+            onClick={() => setSidebarOpen(!sidebarOpen())}
+            aria-label={sidebarOpen() ? 'Hide examples' : 'Show examples'}
+            aria-pressed={sidebarOpen() ? 'true' : 'false'}
+            title={sidebarOpen() ? 'Hide examples' : 'Show examples'}
+          >
+            <Icon name={sidebarOpen() ? 'left_panel_close' : 'left_panel_open'} />
+          </button>
+          <span class={styles.brand}>
+            A2UI <strong>Solid</strong>
+          </span>
+          <span class={styles.headerDivider} aria-hidden="true" />
+          <div class={styles.currentExample}>
+            <h1 class={styles.exampleTitle}>{example().title}</h1>
+            <span class={styles.exampleFile}>{example().filename}</span>
           </div>
-          <div class={styles.navList} ref={element => (navList = element)}>
-            <For each={examples()}>
+        </div>
+
+        <div class={styles.headerControls}>
+          <div class={styles.segmented} role="radiogroup" aria-label="Protocol version">
+            <For each={['v0.9', 'v1.0'] as const}>
               {item => (
-                <div
-                  class={cx(styles.navItem, example().id === item.id && styles.active)}
-                  onClick={() => select(item.id)}
+                <button
+                  role="radio"
+                  aria-checked={version() === item ? 'true' : 'false'}
+                  class={cx(styles.segment, version() === item && styles.segmentActive)}
+                  data-version={item.slice(1)}
+                  onClick={() => changeVersion(item)}
                 >
-                  <h3 class={styles.navTitle}>{item.title}</h3>
-                  <p class={styles.navDesc}>{item.filename}</p>
-                </div>
+                  {item}
+                </button>
               )}
             </For>
           </div>
-        </nav>
 
-        {/* Center column: the controls and the surfaces. */}
-        <div class={styles.galleryPane}>
-          <div class={styles.previewHeader}>
-            <div class={styles.previewHeaderLeft}>
-              <Show when={navHidden()}>
-                <button
-                  class={cx(styles.iconBtn, styles.expandLeftBtn)}
-                  onClick={toggleNav}
-                  title="Expand sidebar"
-                  aria-label="Expand sidebar"
-                >
-                  <Chevron direction="right" size={16} />
-                </button>
-              </Show>
-              <div class={styles.appBrand}>
-                <h1 class={styles.h1}>A2UI Solid Explorer</h1>
-              </div>
-            </div>
-            <div class={styles.agentControls}>
-              <fieldset class={styles.versionControls}>
-                <legend>Spec version</legend>
-                <div class={styles.versionSelector} role="group" aria-label="Specification version">
-                  <For each={['v0.9', 'v1.0'] as const}>
-                    {item => (
-                      <button
-                        class={cx(styles.versionBtn, version() === item && styles.versionBtnActive)}
-                        data-version={item.slice(1)}
-                        onClick={() => changeVersion(item)}
-                      >
-                        {item}
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </fieldset>
-              <fieldset class={styles.messageControls}>
-                <legend>{`Messages: ${current().sent()} / ${current().messages.length}`}</legend>
-                <button class={styles.button} onClick={() => restart(false)}>
-                  Reset
-                </button>
-                <button
-                  class={styles.button}
-                  disabled={!canAdvance()}
-                  onClick={() => current().send(1)}
-                >
-                  +1 Message
-                </button>
-                <button
-                  class={styles.button}
-                  disabled={!canAdvance()}
-                  onClick={() => current().send(current().messages.length)}
-                >
-                  All Messages
-                </button>
-              </fieldset>
-              <fieldset class={styles.themeControls}>
-                <legend>Primary color</legend>
-                <div class={styles.colorInputGroup}>
-                  <input
-                    type="color"
-                    class={styles.colorInput}
-                    aria-label="Primary color"
-                    value={primaryColor() || DEFAULT_PRIMARY_COLOR}
-                    onInput={event => {
-                      setAutoplay(true);
-                      setPrimaryColor(event.currentTarget.value);
-                    }}
-                  />
-                  <button
-                    class={styles.button}
-                    onClick={() => {
-                      setAutoplay(true);
-                      setPrimaryColor('');
-                    }}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </fieldset>
-              <fieldset class={styles.optionControls}>
-                <legend>Options</legend>
-                <label title="Stream the components one by one">
-                  <input
-                    type="checkbox"
-                    checked={stream()}
-                    onChange={event => {
-                      setAutoplay(true);
-                      setStream(event.currentTarget.checked);
-                    }}
-                  />
-                  Stream
-                </label>
-                <label title="Show fallbacks for pending and failed components">
-                  <input
-                    type="checkbox"
-                    checked={showFallbacks()}
-                    onChange={event => setShowFallbacks(event.currentTarget.checked)}
-                  />
-                  Fallbacks
-                </label>
-                <button
-                  class={styles.button}
-                  title="Replay the example from the start"
-                  onClick={() => restart(true)}
-                >
-                  Replay
-                </button>
-              </fieldset>
-              <Show when={inspectorHidden()}>
-                <button
-                  class={cx(styles.iconBtn, styles.expandRightBtn)}
-                  onClick={toggleInspector}
-                  title="Expand inspector"
-                  aria-label="Expand inspector"
-                >
-                  <Chevron direction="left" size={16} />
-                </button>
-              </Show>
-            </div>
+          <div class={styles.playback} role="group" aria-label="Messages">
+            <button
+              class={styles.iconButton}
+              onClick={() => restart(false)}
+              disabled={sent() === 0}
+              aria-label="Clear the surface"
+              title="Clear the surface (send nothing)"
+            >
+              <Icon name="first_page" />
+            </button>
+            <button
+              class={styles.iconButton}
+              onClick={() => current().send(1)}
+              disabled={!canAdvance()}
+              aria-label="Send the next message"
+              title="Send the next message"
+            >
+              <Icon name="skip_next" />
+            </button>
+            <button
+              class={styles.iconButton}
+              onClick={() => current().send(total())}
+              disabled={!canAdvance()}
+              aria-label="Send all messages"
+              title="Send all messages"
+            >
+              <Icon name="last_page" />
+            </button>
+            <button
+              class={styles.counter}
+              onClick={() => openTab('messages')}
+              title="Show the messages sent"
+            >
+              <span class={styles.counterValue}>{`${sent()} / ${total()}`}</span>
+              <span class={styles.counterLabel}>messages</span>
+            </button>
+            <button
+              class={styles.iconButton}
+              onClick={() => restart(true)}
+              aria-label="Replay the example"
+              title="Replay the example from the start"
+            >
+              <Icon name="replay" />
+            </button>
           </div>
 
-          <div class={styles.previewContent}>
+          <div class={styles.toggles}>
+            <Switch
+              label="Stream"
+              title="Send the components one by one, as a streaming agent does"
+              checked={stream()}
+              onChange={checked => {
+                setAutoplay(true);
+                setStream(checked);
+              }}
+            />
+            <Switch
+              label="Fallbacks"
+              title="Show fallbacks for pending and failed components"
+              checked={showFallbacks()}
+              onChange={setShowFallbacks}
+            />
+          </div>
+
+          {/* Before v1.0 a surface takes its primary color from its theme; v1.0 uses the catalog's. */}
+          <Show when={version() === 'v0.9'}>
+            <div class={styles.colorControl}>
+              <label class={styles.swatch} title="Primary color">
+                <input
+                  type="color"
+                  aria-label="Primary color"
+                  value={primaryColor() || DEFAULT_PRIMARY_COLOR}
+                  onInput={event => {
+                    setAutoplay(true);
+                    setPrimaryColor(event.currentTarget.value);
+                  }}
+                />
+                <span
+                  class={cx(styles.swatchChip, !primaryColor() && styles.swatchChipEmpty)}
+                  style={{'background-color': primaryColor() || 'transparent'}}
+                  aria-hidden="true"
+                />
+              </label>
+              <button
+                class={styles.iconButton}
+                disabled={!primaryColor()}
+                onClick={() => {
+                  setAutoplay(true);
+                  setPrimaryColor('');
+                }}
+                aria-label="Use the example's own color"
+                title="Use the example's own color"
+              >
+                <Icon name="format_color_reset" />
+              </button>
+            </div>
+          </Show>
+
+          <button
+            class={styles.iconButton}
+            onClick={() => setPanelOpen(!panelOpen())}
+            aria-label={panelOpen() ? 'Hide the inspector' : 'Show the inspector'}
+            aria-pressed={panelOpen() ? 'true' : 'false'}
+            title={panelOpen() ? 'Hide the inspector' : 'Show the inspector'}
+          >
+            <Icon name={panelOpen() ? 'bottom_panel_close' : 'bottom_panel_open'} />
+          </button>
+        </div>
+      </header>
+
+      <div class={cx(styles.body, !sidebarOpen() && styles.bodyNoSidebar)}>
+        <Show when={sidebarOpen()}>
+          <Sidebar
+            examples={examples()}
+            selectedId={example().id}
+            onSelect={select}
+            searchRef={element => (searchInput = element)}
+          />
+        </Show>
+
+        <main class={styles.workspace}>
+          <section class={styles.preview} aria-label="Preview">
+            <p class={styles.previewDescription}>{example().description}</p>
             <Show when={current()} keyed>
               {playing => (
-                <div class={styles.surfaceContainer}>
+                <div class={styles.surfaces}>
                   <Show when={playing.surfaces().length === 0}>
-                    <div style={{color: '#64748b', 'text-align': 'center'}}>
-                      Surface not initialized. Click '+1 Message' to begin.
+                    <div class={styles.previewEmpty}>
+                      <p>No surface yet.</p>
+                      <button class={styles.button} onClick={() => playing.send(1)}>
+                        <Icon name="skip_next" /> Send the first message
+                      </button>
                     </div>
                   </Show>
                   <MarkdownContext value={renderMarkdown}>
                     <For each={playing.surfaces()}>
                       {surface => (
-                        <div>
+                        <div class={styles.surface}>
                           <A2uiSurface
                             surface={surface}
                             fallbacks={showFallbacks() ? fallbacks : undefined}
@@ -633,131 +633,199 @@ export function App() {
                 </div>
               )}
             </Show>
-          </div>
-        </div>
+          </section>
 
-        {/* Right column: the inspector. */}
-        <aside
-          class={cx(styles.inspectorPane, inspectorHidden() && styles.collapsed)}
-          aria-label="Inspector Panel"
-        >
-          <div class={styles.inspectorPaneHeader}>
-            <div class={styles.exampleInfo}>
-              <h2>{example().title}</h2>
-              <p class={styles.subtitle}>{example().description}</p>
-            </div>
-            <button
-              class={cx(styles.iconBtn, styles.collapseRightBtn)}
-              onClick={toggleInspector}
-              title="Collapse inspector"
-              aria-label="Collapse inspector"
-            >
-              <Chevron direction="right" size={14} />
-            </button>
-          </div>
-
-          <InspectorSection
-            title="Create Surface Message"
-            sectionClass={styles.surfaceSection}
-            folded={surfaceFolded()}
-            onToggle={toggleSurface}
-            actions={
-              <span class={cx(styles.badge, !!surfaceError() && styles.errorBadge)}>
-                {surfaceError() ? 'Invalid' : 'Live'}
-              </span>
-            }
+          {/* The inspector: a resizable panel under the preview, with one tab per view. */}
+          <section
+            class={cx(styles.panel, !panelOpen() && styles.panelClosed)}
+            style={panelOpen() ? {height: `${panelHeight()}px`} : undefined}
+            aria-label="Inspector"
           >
-            <Show when={surfaceError()}>{message => <ErrorMessage message={message()} />}</Show>
-            <textarea
-              class={styles.surfaceMessageTextarea}
-              aria-label="Create Surface Message JSON"
-              spellcheck={false}
-              value={surfaceDraft() ?? surfaceText()}
-              onFocus={event => setSurfaceDraft(event.currentTarget.value)}
-              onInput={event => onSurfaceInput(event.currentTarget.value)}
-              onBlur={() => {
-                if (surfaceDraftValid) setSurfaceDraft(null);
-              }}
-            />
-          </InspectorSection>
-
-          <InspectorSection
-            title="Data Model"
-            sectionClass={styles.dataSection}
-            folded={dataFolded()}
-            onToggle={toggleData}
-            actions={
-              <span class={cx(styles.badge, dataModelInvalid() && styles.errorBadge)}>
-                {dataModelInvalid() ? 'Invalid' : 'Live'}
-              </span>
-            }
-          >
-            <For each={current().surfaces()}>
-              {surface => (
-                <DataModelEditor
-                  surface={surface}
-                  labeled={current().surfaces().length > 1}
-                  onValidity={valid => onModelValidity(surface, valid)}
-                />
-              )}
-            </For>
-          </InspectorSection>
-
-          <InspectorSection
-            title="Messages Sent"
-            sectionClass={undefined}
-            folded={!sentOpen()}
-            onToggle={toggleSent}
-            actions={
-              <span class={styles.sectionCount}>
-                {`${current().sent()} / ${current().messages.length}`}
-              </span>
-            }
-          >
-            <pre class={styles.logDetails}>
-              {JSON.stringify(current().messages.slice(0, current().sent()), null, 2)}
-            </pre>
-          </InspectorSection>
-
-          <InspectorSection
-            title="Action Logs"
-            sectionClass={styles.eventsSection}
-            folded={eventsFolded()}
-            onToggle={toggleEvents}
-            actions={
-              <button
-                class={styles.clearLogsBtn}
-                onClick={event => {
-                  event.stopPropagation();
-                  current().clearLog();
-                }}
-              >
-                Clear
-              </button>
-            }
-          >
-            <Show
-              when={current().log().length > 0}
-              fallback={<div class={styles.emptyState}>No actions logged...</div>}
-            >
-              <For each={current().log()} keyed={entry => entry.id}>
-                {entry => (
-                  <div class={styles.logItem}>
-                    <div class={styles.logHeader}>
-                      <span class={styles.logTime}>{entry().time}</span>
-                      <span class={cx(styles.logType, entry().error && styles.errorBadge)}>
-                        {entry().type}
-                      </span>
-                    </div>
-                    <pre class={styles.logDetails}>{JSON.stringify(entry().detail, null, 2)}</pre>
-                  </div>
-                )}
-              </For>
+            <Show when={panelOpen()}>
+              <div
+                class={styles.resizeHandle}
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize the inspector"
+                aria-valuenow={panelHeight()}
+                tabindex={0}
+                onPointerDown={startResize}
+                onKeyDown={resizeWithKeys}
+              />
             </Show>
-          </InspectorSection>
-        </aside>
-      </main>
+            <div class={styles.tabBar}>
+              <div class={styles.tabs} role="tablist" aria-label="Inspector views">
+                <TabButton id="surface" active={tab()} open={panelOpen()} onSelect={openTab}>
+                  Surface message
+                  <Show when={surfaceError()}>
+                    <span class={styles.tabDot} aria-label="invalid JSON" />
+                  </Show>
+                </TabButton>
+                <TabButton id="data" active={tab()} open={panelOpen()} onSelect={openTab}>
+                  Data model
+                  <Show when={dataModelInvalid()}>
+                    <span class={styles.tabDot} aria-label="invalid JSON" />
+                  </Show>
+                </TabButton>
+                <TabButton id="messages" active={tab()} open={panelOpen()} onSelect={openTab}>
+                  Messages
+                  <span class={styles.tabCount}>{`${sent()}/${total()}`}</span>
+                </TabButton>
+                <TabButton id="actions" active={tab()} open={panelOpen()} onSelect={openTab}>
+                  Actions
+                  <Show when={current().log().length > 0}>
+                    <span class={cx(styles.tabCount, errorCount() > 0 && styles.tabCountError)}>
+                      {current().log().length}
+                    </span>
+                  </Show>
+                </TabButton>
+              </div>
+              <div class={styles.tabActions}>
+                <Show when={panelOpen() && tab() === 'actions' && current().log().length > 0}>
+                  <button class={styles.textButton} onClick={() => current().clearLog()}>
+                    Clear log
+                  </button>
+                </Show>
+                <Show when={panelOpen() && (tab() === 'surface' || tab() === 'data')}>
+                  <span class={styles.panelHint}>Edits apply as you type</span>
+                </Show>
+                <button
+                  class={styles.iconButton}
+                  onClick={() => setPanelOpen(!panelOpen())}
+                  aria-label={panelOpen() ? 'Collapse the inspector' : 'Expand the inspector'}
+                  title={panelOpen() ? 'Collapse the inspector' : 'Expand the inspector'}
+                >
+                  <Icon name={panelOpen() ? 'expand_more' : 'expand_less'} />
+                </button>
+              </div>
+            </div>
+
+            <Show when={panelOpen()}>
+              <div class={styles.panelBody} role="tabpanel" aria-label={tab()}>
+                <Show when={tab() === 'surface'}>
+                  <div class={styles.editorPane}>
+                    <Show when={surfaceError()}>
+                      {message => <ErrorMessage message={message()} />}
+                    </Show>
+                    <CodeEditor
+                      label="Create surface message JSON"
+                      value={surfaceDraft() ?? surfaceText()}
+                      invalid={!!surfaceError()}
+                      onFocus={event => setSurfaceDraft(event.currentTarget.value)}
+                      onInput={onSurfaceInput}
+                      onBlur={() => {
+                        if (surfaceDraftValid) setSurfaceDraft(null);
+                      }}
+                    />
+                  </div>
+                </Show>
+
+                <Show when={tab() === 'data'}>
+                  <div class={styles.dataModels}>
+                    <Show
+                      when={current().surfaces().length > 0}
+                      fallback={<p class={styles.emptyState}>No surface yet, so no data model.</p>}
+                    >
+                      <For each={current().surfaces()}>
+                        {surface => (
+                          <DataModelEditor
+                            surface={surface}
+                            labeled={current().surfaces().length > 1}
+                            onValidity={valid => onModelValidity(surface, valid)}
+                          />
+                        )}
+                      </For>
+                    </Show>
+                  </div>
+                </Show>
+
+                <Show when={tab() === 'messages'}>
+                  <ol class={styles.entries}>
+                    <For each={current().messages.slice(0, sent())}>
+                      {(message, index) => (
+                        <li class={styles.entry}>
+                          <div class={styles.entryHeader}>
+                            <span class={styles.entryIndex}>{index() + 1}</span>
+                            <span class={styles.entryKind}>{messageKind(message)}</span>
+                          </div>
+                          <CodeView code={JSON.stringify(message, null, 2)} />
+                        </li>
+                      )}
+                    </For>
+                  </ol>
+                  <div class={styles.entriesFooter}>
+                    <Show when={canAdvance()} fallback={<span>All {total()} messages sent.</span>}>
+                      <span>{`${total() - sent()} of ${total()} still to send.`}</span>
+                      <button class={styles.textButton} onClick={() => current().send(1)}>
+                        Send the next one
+                      </button>
+                    </Show>
+                  </div>
+                </Show>
+
+                <Show when={tab() === 'actions'}>
+                  <Show
+                    when={current().log().length > 0}
+                    fallback={
+                      <p class={styles.emptyState}>
+                        No actions yet. Buttons and inputs in the preview log their actions here.
+                      </p>
+                    }
+                  >
+                    <ol class={styles.entries}>
+                      <For each={current().log()} keyed={entry => entry.id}>
+                        {entry => (
+                          <li class={styles.entry}>
+                            <div class={styles.entryHeader}>
+                              <span class={styles.entryTime}>{entry().time}</span>
+                              <span
+                                class={cx(styles.entryKind, entry().error && styles.entryKindError)}
+                              >
+                                {entry().type}
+                              </span>
+                            </div>
+                            <CodeView code={JSON.stringify(entry().detail, null, 2)} />
+                          </li>
+                        )}
+                      </For>
+                    </ol>
+                  </Show>
+                </Show>
+              </div>
+            </Show>
+          </section>
+        </main>
+      </div>
     </div>
+  );
+}
+
+const TAB_LABEL_IDS: Record<PanelTab, string> = {
+  surface: 'tab-surface',
+  data: 'tab-data',
+  messages: 'tab-messages',
+  actions: 'tab-actions',
+};
+
+/** One tab of the inspector. Choosing a tab also opens a collapsed inspector. */
+function TabButton(props: {
+  readonly id: PanelTab;
+  readonly active: PanelTab;
+  readonly open: boolean;
+  readonly onSelect: (tab: PanelTab) => void;
+  readonly children: JSX.Element;
+}) {
+  const selected = () => props.open && props.active === props.id;
+  return (
+    <button
+      id={TAB_LABEL_IDS[props.id]}
+      role="tab"
+      aria-selected={selected() ? 'true' : 'false'}
+      class={cx(styles.tab, selected() && styles.tabActive)}
+      onClick={() => props.onSelect(props.id)}
+    >
+      {props.children}
+    </button>
   );
 }
 
@@ -792,18 +860,17 @@ function DataModelEditor(props: {
   };
 
   return (
-    <div class={styles.dataModelEditor}>
+    <div class={styles.editorPane}>
       <Show when={props.labeled}>
         <div class={styles.surfaceLabel}>{surface.id}</div>
       </Show>
       <Show when={error()}>{message => <ErrorMessage message={message()} />}</Show>
-      <textarea
-        class={styles.dataModelTextarea}
-        aria-label={props.labeled ? `Data Model JSON of ${surface.id}` : 'Data Model JSON'}
-        spellcheck={false}
+      <CodeEditor
+        label={props.labeled ? `Data model JSON of ${surface.id}` : 'Data model JSON'}
         value={draft() ?? text()}
+        invalid={!!error()}
         onFocus={event => setDraft(event.currentTarget.value)}
-        onInput={event => onInput(event.currentTarget.value)}
+        onInput={onInput}
         onBlur={() => {
           if (draftValid) setDraft(null);
         }}

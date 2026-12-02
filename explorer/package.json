@@ -14,6 +14,7 @@
     "@a2ui/catalog-mcp": "^0.2.0",
     "@a2ui/markdown-it": "^0.2.5",
     "@a2ui/web_core": "^0.17.0",
+    "@pierre/highlights": "0.6.0",
     "@solidjs/web": "^2.0.4",
     "a2ui-solid": "workspace:*",
     "solid-js": "^2.0.4",
