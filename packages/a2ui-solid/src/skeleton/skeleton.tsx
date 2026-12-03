@@ -1,3 +1,5 @@
+import type {Element as SolidElement} from 'solid-js';
+import {Dynamic, isServer} from '@solidjs/web';
 import type {A2uiFallbacks, A2uiPendingInfo} from '../surface/context';
 
 /** The shape a skeleton takes in place of a component that has not arrived. */
@@ -161,6 +163,7 @@ function defineSkeletonElement(): void {
 export function A2uiSkeleton(
   props: A2uiPendingInfo & {readonly kind?: A2uiSkeletonKind},
 ): HTMLElement {
+  if (isServer) return ServerSkeleton(props) as unknown as HTMLElement;
   defineSkeletonElement();
   const kind = props.kind ?? skeletonKind(props);
   const element = document.createElement(TAG);
@@ -182,6 +185,46 @@ export function A2uiSkeleton(
     element.style.setProperty('--_width', `${Math.round(width * 10) / 10}em`);
   }
   return element;
+}
+
+/** The width a fluid skeleton gets for an id, or `undefined` for a fixed shape. */
+function widthFor(kind: A2uiSkeletonKind, componentId: string): string | undefined {
+  const range = WIDTHS[kind];
+  if (!range) return undefined;
+  const [min, max] = range;
+  return `${Math.round((min + (max - min) * idFraction(componentId)) * 10) / 10}em`;
+}
+
+/** {@link A2uiSkeleton} as markup, for server rendering; styled by {@link skeletonStyles}. */
+function ServerSkeleton(props: A2uiPendingInfo & {readonly kind?: A2uiSkeletonKind}): SolidElement {
+  const kind = props.kind ?? skeletonKind(props);
+  const part: A2uiSkeletonKind | undefined =
+    kind === 'group' ? 'text' : kind === 'row' ? 'inline' : undefined;
+  const width = widthFor(kind, props.componentId);
+  return (
+    <Dynamic
+      component={TAG}
+      kind={kind}
+      aria-hidden="true"
+      data-component-id={props.componentId}
+      style={width ? {'--_width': width} : undefined}
+    >
+      {part
+        ? [1, 2, 3].map(index => (
+            <ServerSkeleton componentId={`${props.componentId}#${index}`} kind={part} />
+          ))
+        : null}
+    </Dynamic>
+  );
+}
+
+/**
+ * The skeleton's styles for a page rendered on the server, where the
+ * element's shadow root does not exist yet: put them in a `<style>` in the
+ * page's head.
+ */
+export function skeletonStyles(): string {
+  return STYLES.replace(/:host\(([^)]*)\)/g, 'a2ui-skeleton$1').replace(/:host/g, 'a2ui-skeleton');
 }
 
 /**

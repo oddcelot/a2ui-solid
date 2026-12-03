@@ -1,0 +1,28 @@
+{
+  "name": "a2ui-solid-ssr-stream",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Spike: an A2UI surface rendered on the server and streamed out of order with Solid's SSR",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@a2ui/web_core": "^0.17.0",
+    "@lit-labs/ssr-dom-shim": "^1.6.0",
+    "@solidjs/web": "^2.0.4",
+    "a2ui-solid": "workspace:*",
+    "solid-js": "^2.0.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "wrangler": "^4.170.0"
+  }
+}

@@ -1,5 +1,6 @@
 import {createContext, type Element, useContext} from 'solid-js';
 import type {SurfaceModel} from '@a2ui/web_core';
+import type {InlineRendering} from '../nodes/inline-node';
 import type {SolidCatalogComponent} from '../types';
 
 /** Information about a node whose component has not arrived yet. */
@@ -42,6 +43,8 @@ export interface A2uiFallbacks {
 export interface SurfaceRenderContext {
   readonly surface: SurfaceModel<SolidCatalogComponent>;
   readonly fallbacks: A2uiFallbacks | undefined;
+  /** Set when the surface renders inline: on the server, or hydrating server HTML. */
+  readonly inline?: InlineRendering;
 }
 
 export const SurfaceRenderContext = createContext<SurfaceRenderContext | null>(null);

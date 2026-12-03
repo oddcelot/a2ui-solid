@@ -1,4 +1,13 @@
-import {type Accessor, createMemo, createSignal, NotReadyError, onCleanup} from 'solid-js';
+import {
+  type Accessor,
+  createMemo,
+  createSignal,
+  isHydrating,
+  NotReadyError,
+  onCleanup,
+  onHydrationEnd,
+} from 'solid-js';
+import {isServer} from '@solidjs/web';
 import {effect, type EventSource, getValue, peekValue, type Signal} from '@a2ui/web_core';
 
 /**
@@ -28,10 +37,32 @@ export function createMirror<T>(initial: T): [Accessor<T>, (value: T) => void] {
  * next Solid flush, like a write to a Solid signal. Disposing the owning scope
  * stops the web_core subscription.
  */
-export function fromA2uiSignal<T>(signal: Signal<T>): Accessor<T> {
+export function fromA2uiSignal<T>(
+  signal: Signal<T>,
+  options: {readonly holdWhileHydrating?: boolean} = {},
+): Accessor<T> {
+  // A server render is pure and renders each part once, when it is ready: read
+  // the current value, with no subscription writing into Solid.
+  if (isServer) return () => peekValue(signal);
   // Writes are staged until the next flush, so seed the mirror with the current value.
   const [value, set] = createMirror<T>(peekValue(signal));
-  onCleanup(effect(() => set(getValue(signal))));
+  // While a streamed surface hydrates, its parts replay messages that change
+  // parts already hydrated. Writing those changes into Solid mid-hydration
+  // would start a transition that holds every part until the stream ends, and
+  // rebuild parts the server rendered. So the mirror catches up once, after.
+  let holding = !!options.holdWhileHydrating && isHydrating();
+  if (holding) {
+    onHydrationEnd(() => {
+      holding = false;
+      set(peekValue(signal));
+    });
+  }
+  onCleanup(
+    effect(() => {
+      const current = getValue(signal);
+      if (!holding) set(current);
+    }),
+  );
   return value;
 }
 
@@ -40,6 +71,7 @@ export function fromA2uiSignal<T>(signal: Signal<T>): Accessor<T> {
  * accessor is first read. For values most views never read, such as metadata.
  */
 export function fromA2uiSignalLazily<T>(signal: Signal<T>): Accessor<T> {
+  if (isServer) return () => peekValue(signal);
   const [value, set] = createMirror<T>(peekValue(signal));
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
