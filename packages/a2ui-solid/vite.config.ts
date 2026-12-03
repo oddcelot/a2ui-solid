@@ -1,7 +1,12 @@
 import solid from '@solidjs/vite-plugin';
 import {defineConfig, lazyPlugins} from 'vite-plus';
 
-const ENTRY = {'index': 'src/index.ts', 'v0_9/index': 'src/v0_9/index.ts'};
+const ENTRY = {
+  'index': 'src/index.ts',
+  'v0_9/index': 'src/v0_9/index.ts',
+  'v0_9/basic_catalog/index': 'src/v0_9/basic_catalog/index.ts',
+  'catalogs/basic/v1': 'src/catalogs/basic/v1.ts',
+};
 
 export default defineConfig(({mode}) => ({
   plugins: lazyPlugins(() => [solid()]),

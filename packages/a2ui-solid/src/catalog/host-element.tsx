@@ -20,8 +20,10 @@ import type {Element as SolidElement} from 'solid-js';
 import type {ComponentNode} from '@a2ui/web_core';
 import {bindHostAccessibility, dispatchA2uiElementConnected} from '@a2ui/web_core/universal';
 import {hostRefsOf} from '../binding/host-refs';
+import {bindHostState, labelsItself} from '../binding/host-state';
 import {NodeContent} from '../nodes/node-content';
 import {SolidSelfRenderingElement} from '../nodes/self-rendering-element';
+import {adoptStyles, hasHostBox, HostElementContext, hostStylesOf} from './host-styles';
 
 /**
  * The custom element of a Solid catalog entry. It renders its node's Solid
@@ -39,6 +41,7 @@ export class A2uiSolidHost extends SolidSelfRenderingElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    this.adoptStyles();
     dispatchA2uiElementConnected(this);
   }
 
@@ -46,6 +49,8 @@ export class A2uiSolidHost extends SolidSelfRenderingElement {
     if (node === this._node) return;
     this._node = node;
     this.context = node?.context;
+    this.applyDisplay();
+    this.adoptStyles();
     this.unmount();
     this.mount();
   }
@@ -54,18 +59,34 @@ export class A2uiSolidHost extends SolidSelfRenderingElement {
     return this._node;
   }
 
+  /** Adopts the CSS the node's catalog entry carries into the root this element is in. */
+  private adoptStyles(): void {
+    const css = hostStylesOf(this._node?.impl);
+    if (css) adoptStyles(this, css);
+  }
+
+  protected override displaysContents(): boolean {
+    return !hasHostBox(this._node?.impl);
+  }
+
   protected override canMount(): boolean {
     return !!this._node && !this._node.disposed;
   }
 
   protected override renderContent(): SolidElement {
     const node = this._node!;
-    return <NodeContent node={node} />;
+    return (
+      <HostElementContext value={this}>
+        <NodeContent node={node} />
+      </HostElementContext>
+    );
   }
 
   protected override afterMount(): void {
     const node = this._node!;
-    this.stopAccessibility = bindHostAccessibility(this, node, hostRefsOf(node));
+    this.stopAccessibility = labelsItself(node.impl)
+      ? bindHostState(this, node)
+      : bindHostAccessibility(this, node, hostRefsOf(node));
   }
 
   protected override beforeUnmount(): void {

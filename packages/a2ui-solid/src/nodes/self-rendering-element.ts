@@ -47,6 +47,20 @@ export abstract class SolidSelfRenderingElement extends ElementBase implements S
     return true;
   }
 
+  /**
+   * Whether the element takes no box of its own (`display: contents`), so its
+   * content lays out as if it were in the element's place.
+   */
+  protected displaysContents(): boolean {
+    return true;
+  }
+
+  /** Applies {@link displaysContents} to the element's inline style. */
+  protected applyDisplay(): void {
+    if (this.displaysContents()) this.style.display = 'contents';
+    else if (this.style.display === 'contents') this.style.removeProperty('display');
+  }
+
   /** Called after the root is created. */
   protected afterMount(): void {}
 
@@ -54,7 +68,7 @@ export abstract class SolidSelfRenderingElement extends ElementBase implements S
   protected beforeUnmount(): void {}
 
   connectedCallback() {
-    this.style.display = 'contents';
+    this.applyDisplay();
     this.disconnecting = false;
     this.mount();
   }

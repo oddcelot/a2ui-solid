@@ -5,8 +5,9 @@ import {
   getOwner,
   NotReadyError,
   runWithOwner,
+  untrack,
 } from 'solid-js';
-import type {A2uiMetadata, ComponentNode} from '@a2ui/web_core';
+import type {A2uiMetadata, ComponentNode, NodeProps} from '@a2ui/web_core';
 import {UnresolvedChildReference} from '../nodes/child-node';
 import {fromA2uiSignal, fromA2uiSignalLazily} from '../reactivity/bridge';
 import {useA2uiSurface} from '../surface/context';
@@ -78,6 +79,15 @@ export function useNodeProps<T extends Record<string, unknown> = Record<string, 
   return reactiveProps(createMemo(() => toViewProps(node, props()))) as T;
 }
 
+/** What {@link createNodeView} returns: the view's props, plus lookups for built-in views. */
+export interface NodeView {
+  readonly view: SolidA2uiComponentProps<Record<string, unknown>>;
+  /** The node's props as web_core resolved them, bindings not unwrapped. */
+  readonly rawProps: Accessor<NodeProps>;
+  /** The child node a token (or component id and data path) in `props` stands for. */
+  readonly childNode: (id: string, basePath?: string) => ComponentNode | undefined;
+}
+
 /**
  * Builds what `createComponentImplementation` render functions receive.
  *
@@ -89,13 +99,38 @@ export function useNodeView(
   buildChild: NodeBuildChild,
   options: NodeViewOptions = {},
 ): SolidA2uiComponentProps<Record<string, unknown>> {
+  return createNodeView(node, buildChild, options).view;
+}
+
+/** {@link useNodeView}, with the raw props and child lookup the built-in views use. */
+export function createNodeView(
+  node: ComponentNode,
+  buildChild: NodeBuildChild,
+  options: NodeViewOptions = {},
+): NodeView {
   const surface = useA2uiSurface();
   const resolved = fromA2uiSignal(node.props);
   const view = createMemo(() => toViewProps(node, resolved()));
   const metadata = fromA2uiSignalLazily(node.metadata);
   const refs = hostRefsOf(node);
 
-  const buildChildById = (id: string, basePath?: string): Element => {
+  const childNode = (id: string, basePath?: string): ComponentNode | undefined => {
+    const children = view().children;
+    const byToken = children.get(id);
+    if (byToken) return byToken;
+    const requested = basePath ?? node.dataPath;
+    return [...children.values()].find(
+      child => child.componentId === id && child.dataPath === requested,
+    );
+  };
+
+  // Untracked: a view calls this in JSX (`<li>{buildChild(id)}</li>`), where a
+  // tracked lookup would rebuild the child on every change to the parent's props.
+  // What it renders depends only on the reference the caller passes in.
+  const buildChildById = (id: string, basePath?: string): Element =>
+    untrack(() => buildChildNow(id, basePath));
+
+  const buildChildNow = (id: string, basePath?: string): Element => {
     const children = view().children;
     const byToken = children.get(id);
     if (byToken) return buildChild(byToken, basePath);
@@ -123,12 +158,16 @@ export function useNodeView(
   };
 
   return {
-    props: reactiveProps(view, options.suspendOnPendingBindings),
-    buildChild: buildChildById,
-    get metadata(): A2uiMetadata | undefined {
-      return metadata();
+    view: {
+      props: reactiveProps(view, options.suspendOnPendingBindings),
+      buildChild: buildChildById,
+      get metadata(): A2uiMetadata | undefined {
+        return metadata();
+      },
+      accessibilityRef: refs.accessibilityRef,
+      validationErrorsRef: refs.validationErrorsRef,
     },
-    accessibilityRef: refs.accessibilityRef,
-    validationErrorsRef: refs.validationErrorsRef,
+    rawProps: resolved,
+    childNode,
   };
 }

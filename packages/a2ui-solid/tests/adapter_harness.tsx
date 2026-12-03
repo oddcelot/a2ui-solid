@@ -25,6 +25,7 @@ import {z} from 'zod';
 
 import {
   Catalog,
+  type ComponentApi,
   type ComponentNode,
   createFunctionImplementation,
   type FunctionImplementation,
@@ -40,6 +41,7 @@ import {basicCatalog as v09BasicCatalog} from '@a2ui/web_core/v0_9/basic_catalog
 import {A2uiClientMessageSchema, CommonSchemas} from '@a2ui/web_core/v0_9';
 import type {A2uiWebComponentElement} from '@a2ui/web_core/universal';
 import {RendererToAgentMessageSchema} from '@a2ui/web_core/v1_0';
+import {withSolidBasicComponents} from '../src/basic/index';
 import {A2uiSurface, createComponentImplementation, type SolidCatalogComponent} from '../src/index';
 import {mount, type Mounted, settle} from './utils';
 
@@ -177,7 +179,7 @@ export interface ManifestRecord {
 }
 
 /** The harness name written to conformance manifests. */
-export const HARNESS_NAME = 'solid';
+export const HARNESS_NAME = process.env['A2UI_SOLID_BASIC'] === '1' ? 'solid-basic' : 'solid';
 
 /**
  * Reasoned skip entries keyed by `"<case>"` or `"<case>/<op|expectKey>"`.
@@ -511,10 +513,25 @@ export function writeManifestRecord(rec: ManifestRecord): void {
   fs.appendFileSync(filePath, `${JSON.stringify(payload)}\n`, 'utf8');
 }
 
+/**
+ * With `A2UI_SOLID_BASIC=1`, the suites run against the basic catalog with
+ * a2ui-solid's Solid components in place of web_core's Lit elements.
+ */
+export const SOLID_BASIC = process.env['A2UI_SOLID_BASIC'] === '1';
+
+/** The basic catalog the suites render: web_core's, or with the Solid components. */
+export function basicCatalogFor<T extends ComponentApi>(
+  catalog: Catalog<T>,
+): Catalog<SolidCatalogComponent> {
+  return SOLID_BASIC
+    ? withSolidBasicComponents(catalog)
+    : (catalog as unknown as Catalog<SolidCatalogComponent>);
+}
+
 export function createDefaultAdapterCatalog(
   protocolVersion?: string,
 ): Catalog<SolidCatalogComponent> {
-  const base = protocolVersion === 'v0.9' ? v09BasicCatalog : basicCatalog;
+  const base = basicCatalogFor(protocolVersion === 'v0.9' ? v09BasicCatalog : basicCatalog);
   const incrementCounter = createFunctionImplementation(
     {
       name: 'incrementCounter',

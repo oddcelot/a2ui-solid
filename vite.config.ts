@@ -55,6 +55,11 @@ export default defineConfig({
         },
       },
       {
+        // The v0.9 basic catalog subpath wraps web_core's v0.9 catalog.
+        files: ['packages/a2ui-solid/src/v0_9/basic_catalog/**'],
+        rules: {'no-restricted-imports': 'off'},
+      },
+      {
         files: ['packages/a2ui-solid/tests/**'],
         rules: {'typescript/no-explicit-any': 'off'},
       },

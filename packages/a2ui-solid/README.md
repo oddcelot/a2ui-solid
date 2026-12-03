@@ -5,7 +5,7 @@ A [Solid 2](https://www.solidjs.com/) renderer for [A2UI](https://a2ui.org/) (Ag
 ## Features
 
 - **Multi-version**: renders A2UI v0.9, v0.9.1 and v1.0 surfaces from the same package.
-- **Shared basic catalog**: the basic catalog comes from `@a2ui/web_core` as framework-neutral custom elements, the same elements the Lit, React and Angular renderers use.
+- **Basic catalog in Solid**: Text, Image, Icon, Divider, Button, Row, Column, Card and List render with Solid. The inputs, Tabs, Modal and the media players are `@a2ui/web_core`'s custom elements, the ones the Lit, React and Angular renderers use. web_core's catalog works unchanged too.
 - **Solid components in any catalog**: a Solid catalog entry renders as a custom element that renders itself. It works inside the basic catalog's containers, and in Lit, React and Angular surfaces too.
 - **Async graph**: surface loading, render errors, actions, agent function calls and Markdown go through Solid's `<Loading>`, `<Errored>`, `isPending` and actions.
 
@@ -21,17 +21,19 @@ pnpm add a2ui-solid @a2ui/web_core solid-js @solidjs/web zod
 
 Two features depend on `@a2ui/web_core` changes proposed in [a2ui-project/a2ui#4500](https://github.com/a2ui-project/a2ui/issues/4500) that are not released yet:
 
-1. `fallbacks` inside the basic catalog's containers (Card, Column, Row, ...). Until the change ships, children of those containers that cannot render show nothing, as in the Lit and React renderers. Fallbacks for the surface root and inside Solid components work today.
+1. `fallbacks` inside web_core's own containers: Tabs and Modal, or every container if you use web_core's basic catalog. Until the change ships, children of those containers that cannot render show nothing, as in the Lit and React renderers. Fallbacks for the surface root and inside Solid components, including this package's Row, Column, Card, Button and List, work today.
 2. `suspendOnPendingBindings`. Until the change ships, it has no effect, and props computed by asynchronous functions keep their previous result while a new one is in flight.
 
 The package detects both at runtime, so they start working when you upgrade `@a2ui/web_core`, with no new release of this package.
 
 ## Protocol Versioning
 
-The root export renders every supported protocol version. `a2ui-solid/v0_9` is an alias of the root export. Import the basic catalog for your protocol version from `@a2ui/web_core`:
+The root export renders every supported protocol version. `a2ui-solid/v0_9` is an alias of the root export. Import the basic catalog for your protocol version:
 
-- v1.0: `@a2ui/web_core/catalogs/basic/v1`
-- v0.9 and v0.9.1: `@a2ui/web_core/v0_9/basic_catalog`
+- v1.0: `a2ui-solid/catalogs/basic/v1`
+- v0.9 and v0.9.1: `a2ui-solid/v0_9/basic_catalog`
+
+The same paths under `@a2ui/web_core` give web_core's catalog, with every component a Lit element. See [The Basic Catalog](#the-basic-catalog).
 
 v0.8 is deprecated, and this package does not render it.
 
@@ -41,8 +43,8 @@ v0.8 is deprecated, and this package does not render it.
 import {For} from 'solid-js';
 import {render} from '@solidjs/web';
 import {MessageProcessor} from '@a2ui/web_core';
-import {basicCatalog} from '@a2ui/web_core/catalogs/basic/v1';
 import {A2uiSurface, createSurfaces} from 'a2ui-solid';
+import {basicCatalog} from 'a2ui-solid/catalogs/basic/v1';
 
 const processor = new MessageProcessor([basicCatalog], action => sendToAgent(action));
 
@@ -77,7 +79,7 @@ processor.processMessages(messages);
 />
 ```
 
-- `pending` covers components that have not arrived, and the root before it arrives. It also applies inside the basic catalog's containers (Card, Column, Row, ...), which ask the surface for a fallback for each child they cannot render. List leaves such children out instead. The surface's root waits inside a Solid `<Loading>`; components below it never suspend, so streamed components show as soon as they arrive.
+- `pending` covers components that have not arrived, and the root before it arrives. It also applies inside the basic catalog's containers. List leaves such children out instead. The surface's root waits inside a Solid `<Loading>`; components below it never suspend, so streamed components show as soon as they arrive.
 - `error` covers unknown component types, cycles, unresolved child references, and errors thrown while rendering (`error.type` is `'render-error'`). Each surface has its own `<Errored>` boundary: an error is reported through the surface's `onError` channel as `RENDER_ERROR` and does not stop the rest of the app.
 
 ### Skeletons
@@ -107,6 +109,38 @@ To show a guessed skeleton for every pending component anyway, pass `A2uiSkeleto
 2. `--a2ui-skeleton-shine`: the moving highlight.
 3. `--a2ui-skeleton-radius`: the corner radius.
 4. `--a2ui-skeleton-duration`: the time of one shimmer pass.
+
+## The Basic Catalog
+
+`a2ui-solid/catalogs/basic/v1` and `a2ui-solid/v0_9/basic_catalog` export `basicCatalog`: web_core's basic catalog for that version, with nine components rendered by Solid.
+
+| Rendered by                     | Components                                                                                |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| Solid (this package)            | Text, Image, Icon, Divider, Button, Row, Column, Card, List                               |
+| Lit (`@a2ui/web_core` elements) | TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, Tabs, Modal, Video, AudioPlayer |
+
+The catalog keeps web_core's id, schemas, functions and theme, so agents need no change. The two kinds nest in each other: a Lit TextField inside a Solid Column, or Solid Text inside Lit Tabs.
+
+The Solid components render the same markup classes as web_core's elements, read the same `--a2ui-*` CSS custom properties, and set the same ARIA attributes. Each host element lays out like its Lit counterpart, so a surface looks the same with either catalog. They also do more:
+
+1. Fallbacks work inside Row, Column, Card, Button and List with released `@a2ui/web_core` versions.
+2. A Text or Image bound to data that has not arrived shows a placeholder: a bar on the text's line, or a box the size of the image's variant. Nothing moves when the value arrives. The placeholders use the `--a2ui-skeleton-*` properties (see [Skeletons](#skeletons)).
+3. Avatar and icon images keep their size in a Row; web_core's squeeze them into an oval.
+4. A change updates only what depends on it, instead of re-rendering the element.
+
+`withSolidBasicComponents(catalog)` does the same for a catalog you built from web_core's basic components, for example with components of your own added:
+
+```ts
+import {Catalog} from '@a2ui/web_core';
+import {basicCatalog as litBasicCatalog} from '@a2ui/web_core/catalogs/basic/v1';
+import {withSolidBasicComponents} from 'a2ui-solid/catalogs/basic/v1';
+
+const catalog = withSolidBasicComponents(
+  new Catalog(MY_CATALOG_ID, '1.0', [...litBasicCatalog.components.values(), MyChart]),
+);
+```
+
+It replaces only web_core's own elements, so a `Text` of your own stays as it is. The copy shares the original's functions and theme.
 
 ## Defining Custom Components
 
@@ -218,7 +252,7 @@ The component renders inside each `Text`, as part of the app's Solid tree, so it
 
 ## Styling
 
-The basic catalog components are styled with CSS custom properties (`--a2ui-*`) from `@a2ui/web_core`. Style Solid components with plain CSS, CSS Modules or any approach your build supports.
+The basic catalog components are styled with CSS custom properties (`--a2ui-*`) from `@a2ui/web_core`, whichever catalog you use. The Solid ones render in hosts named `a2ui-solid-basic-<name>` (for example `a2ui-solid-basic-card`), where web_core's are `a2ui-basic-text`, `a2ui-card` and so on. Their CSS is added to the document, or to the shadow root they render in, once per root. Style your own Solid components with plain CSS, CSS Modules or any approach your build supports.
 
 ## How It Works
 
@@ -226,7 +260,9 @@ This section is for people who change the renderer.
 
 ### Rendering
 
-- **Every node is a custom element.** The basic catalog comes from `@a2ui/web_core` as Lit custom elements (`a2ui-basic-*`), as in the Lit, React and Angular renderers. `A2uiSurface` turns each Solid catalog entry into an `a2ui-solid-<name>` element (`A2uiSolidHost`) that renders its own Solid view, the way a Lit element renders itself once it gets a `node`. Solid has no virtual DOM, so it can render into an element it did not create; the renderer needs no host registry or portals, unlike `@a2ui/react`.
+- **Every node is a custom element.** web_core's components are Lit custom elements (`a2ui-basic-*`), as in the Lit, React and Angular renderers. `A2uiSurface` turns each Solid catalog entry into an `a2ui-solid-<name>` element (`A2uiSolidHost`) that renders its own Solid view, the way a Lit element renders itself once it gets a `node`. Solid has no virtual DOM, so it can render into an element it did not create; the renderer needs no host registry or portals, unlike `@a2ui/react`.
+- **Basic components** (`src/basic/`) are Solid entries made in their element form up front: one `a2ui-solid-basic-<name>` element per component, shared by every version's entry, since a host renders the view of whatever node it gets. A host has `display: contents` by default. A basic component's host instead takes the box its Lit element has: none for Text, the flex container itself for Row and Column, and an inline box around the markup for the rest. The view sets the flex weight and the theme's primary colors on the host, as the Lit elements do on themselves. Copying the box matters: when the host had `display: contents`, a Column stretched an image or a button to its full width.
+- **Labels.** A Solid entry's host labels itself as a group unless the view marks an element with `accessibilityRef`. Basic components set their ARIA attributes on their own elements, as web_core's do, so their hosts only get `aria-live`, `aria-hidden` and `inert`.
 - **Owner requests.** A host created by a Lit container has no Solid owner. It dispatches a bubbling `context-request` event (the protocol `@lit/context` uses), and the nearest Solid ancestor answers with its owner. The host creates its root under that owner, so app context reaches the view, errors reach the surface's `<Errored>`, and the root is disposed with the surface. Without a Solid ancestor, the host renders on its own with `render()`, which also installs Solid's event handling.
 - **Moves.** A host disposes its root one microtask after it leaves the document, so a Lit container that moves it within one task keeps the view and its state.
 - **Fallbacks inside Lit containers.** A Lit container dispatches an `a2ui-fallback-request` event for a child it cannot render. Released `@a2ui/web_core` versions do not dispatch it yet (see above), so the event name and shape are defined in `src/nodes/fallback-element.ts`. The elements `A2uiSurface` renders answer with an `a2ui-solid-fallback` element that renders the surface's `fallbacks`.

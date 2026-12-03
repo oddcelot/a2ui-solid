@@ -31,6 +31,7 @@ import {RendererToAgentMessageSchema} from '@a2ui/web_core/v1_0';
 import {A2uiSurface, type SolidCatalogComponent} from '../src/index';
 import {
   assertKnownKeys,
+  basicCatalogFor,
   assertViewTree,
   extractViewTree,
   findUnsupportedReason,
@@ -306,13 +307,14 @@ function loadExtraCatalogs(catalogPaths: string[]): ExtraCatalogEntry[] {
 }
 
 function registerV09BasicCatalog(state: HarnessState): void {
+  const base = basicCatalogFor(v09BasicCatalog);
   const v09Cat = new Catalog<SolidCatalogComponent>(
-    v09BasicCatalog.id,
-    v09BasicCatalog.protocolVersion ?? 'v0.9',
-    Array.from(v09BasicCatalog.components.values()) as unknown as SolidCatalogComponent[],
-    Array.from(v09BasicCatalog.functions.values()),
-    v09BasicCatalog.themeSchema,
-    v09BasicCatalog.instructions,
+    base.id,
+    base.protocolVersion ?? 'v0.9',
+    Array.from(base.components.values()),
+    Array.from(base.functions.values()),
+    base.themeSchema,
+    base.instructions,
   );
   const internal = state.processor as unknown as {
     registeredCatalogs: Array<Catalog<SolidCatalogComponent>>;

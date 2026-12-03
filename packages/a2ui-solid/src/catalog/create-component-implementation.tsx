@@ -13,7 +13,8 @@ import type {
   SolidComponentImplementation,
 } from '../types';
 
-function componentApiFields(api: ComponentApi): ComponentApi {
+/** The `ComponentApi` fields of a catalog entry, without its implementation. */
+export function componentApiFields(api: ComponentApi): ComponentApi {
   return {
     name: api.name,
     schema: api.schema,

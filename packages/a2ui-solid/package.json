@@ -33,6 +33,16 @@
       "types": "./dist/v0_9/index.d.ts",
       "solid": "./dist/source/v0_9/index.jsx",
       "default": "./dist/v0_9/index.js"
+    },
+    "./v0_9/basic_catalog": {
+      "types": "./dist/v0_9/basic_catalog/index.d.ts",
+      "solid": "./dist/source/v0_9/basic_catalog/index.jsx",
+      "default": "./dist/v0_9/basic_catalog/index.js"
+    },
+    "./catalogs/basic/v1": {
+      "types": "./dist/catalogs/basic/v1.d.ts",
+      "solid": "./dist/source/catalogs/basic/v1.jsx",
+      "default": "./dist/catalogs/basic/v1.js"
     }
   },
   "files": [
@@ -41,10 +51,11 @@
   "sideEffects": false,
   "scripts": {
     "build": "vp pack",
-    "test": "vp test run",
+    "test": "vp test run && pnpm run test:solid-basic",
     "test:watch": "vp test",
     "clean": "rm -rf dist",
-    "prepublishOnly": "pnpm run clean && pnpm run build"
+    "prepublishOnly": "pnpm run clean && pnpm run build",
+    "test:solid-basic": "A2UI_SOLID_BASIC=1 vp test run tests/adapter_conformance.test.tsx tests/e2e_scenarios.test.tsx"
   },
   "dependencies": {
     "@a2ui/web_core": "^0.17.0"
