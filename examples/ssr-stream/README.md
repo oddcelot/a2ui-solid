@@ -3,7 +3,7 @@
 This spike renders an A2UI surface on the server with Solid's streaming SSR, while the agent's messages are still arriving, and hydrates it in the browser. It runs as a Cloudflare Worker, like the playground.
 
 ```bash
-pnpm --filter a2ui-solid-ssr-stream dev   # http://localhost:5173
+pnpm --filter a2ui-solid-ssr-stream dev   # prints the local URL; add -- --port 5190 to pick one
 ```
 
 The page plays one of the v1.0 examples into a `MessageProcessor` on the server, with the playground's stream orders and pacing (`?example=user-profile&order=shuffled-components&pace=steady`).
