@@ -1,7 +1,9 @@
 import {createEffect, createMemo, type Element, Show, useContext} from 'solid-js';
+import {isServer} from '@solidjs/web';
 import type {ComponentNode, SurfaceModel} from '@a2ui/web_core';
 import {type A2uiErrorInfo, SurfaceRenderContext} from '../surface/context';
 import type {SolidCatalogComponent} from '../types';
+import {InlineChildNode} from './inline-node';
 import {WebComponentNode} from './web-component-node';
 
 /**
@@ -14,9 +16,15 @@ import {WebComponentNode} from './web-component-node';
  */
 export function ChildNode(props: {
   readonly node: ComponentNode;
+  readonly parent?: ComponentNode;
   readonly parentType?: string;
 }): Element {
   const context = useContext(SurfaceRenderContext);
+  if (isServer || context?.inline) {
+    return (
+      <InlineChildNode node={props.node} parent={props.parent} parentType={props.parentType} />
+    );
+  }
   const resolved = createMemo(() => props.node.state === 'resolved' && !!props.node.impl);
   const fallback = () => {
     const node = props.node;

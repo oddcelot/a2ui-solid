@@ -44,20 +44,28 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function toViewValue(parent: ComponentNode, value: unknown, index: ChildIndex): unknown {
+function toViewValue(
+  parent: ComponentNode,
+  value: unknown,
+  index: ChildIndex,
+  positional: boolean,
+): unknown {
   if (isComponentNode(value)) {
-    index.set(value.id, value);
+    // Inline, a child's token names its position, so a placeholder and the
+    // component that replaces it share one: the position keeps its element.
+    const token = positional ? `${value.componentId}@${value.dataPath}` : value.id;
+    index.set(token, value);
     // A child at another data scope (a template item) carries its path.
-    return value.dataPath === parent.dataPath ? value.id : {id: value.id, basePath: value.dataPath};
+    return value.dataPath === parent.dataPath ? token : {id: token, basePath: value.dataPath};
   }
   if (value instanceof ResolvedBinding) {
-    return toViewValue(parent, value.value, index);
+    return toViewValue(parent, value.value, index, positional);
   }
   if (Array.isArray(value)) {
-    return value.map(item => toViewValue(parent, item, index));
+    return value.map(item => toViewValue(parent, item, index, positional));
   }
   if (isPlainObject(value)) {
-    return toViewObject(parent, value, index);
+    return toViewObject(parent, value, index, positional);
   }
   // Rebuilding non-plain values (Map, Date, class instances) key-wise would strip their prototype.
   return value;
@@ -67,10 +75,11 @@ function toViewObject(
   parent: ComponentNode,
   props: Record<string, unknown>,
   index: ChildIndex,
+  positional: boolean,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, inner] of Object.entries(props)) {
-    result[key] = toViewValue(parent, inner, index);
+    result[key] = toViewValue(parent, inner, index, positional);
     if (inner instanceof ResolvedBinding) {
       // A read-only binding gets a setter that does nothing, as GenericBinder gives literals.
       result[`set${key.charAt(0).toUpperCase()}${key.slice(1)}`] = isWritable(inner)
@@ -98,11 +107,11 @@ function isPendingBinding(binding: ResolvedBinding<unknown>): boolean {
  * node becomes a token (`node.id`, or `{id, basePath}` for a template item)
  * that `buildChild` turns back into the child.
  */
-export function toViewProps(node: ComponentNode, props: NodeProps): ViewProps {
+export function toViewProps(node: ComponentNode, props: NodeProps, positional = false): ViewProps {
   const children: ChildIndex = new Map();
   const pending = new Set<string>();
   for (const [key, value] of Object.entries(props)) {
     if (value instanceof ResolvedBinding && isPendingBinding(value)) pending.add(key);
   }
-  return {props: toViewObject(node, props, children), children, pending};
+  return {props: toViewObject(node, props, children, positional), children, pending};
 }

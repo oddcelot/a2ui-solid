@@ -28,8 +28,14 @@ export {
   type A2uiSkeletonKind,
   skeletonFallbacks,
   skeletonKind,
+  skeletonStyles,
 } from './skeleton/skeleton';
-export {A2uiSurface, type A2uiSurfaceProps} from './surface/a2ui-surface';
+export {
+  A2uiStreamedSurface,
+  type A2uiStreamedSurfaceProps,
+  A2uiSurface,
+  type A2uiSurfaceProps,
+} from './surface/a2ui-surface';
 export {
   type A2uiErrorInfo,
   type A2uiFallbackError,

@@ -29,7 +29,7 @@ export function NodeContent(props: {readonly node: ComponentNode}): Element {
 
   const buildChild: NodeBuildChild = (child, basePath) => {
     if (isComponentNode(child)) {
-      return <ChildNode node={child} parentType={node.type} />;
+      return <ChildNode node={child} parent={node} parentType={node.type} />;
     }
     // The resolver turns every child reference it can identify into a node, so
     // a leftover id was never classified. Name the two causes an author can have.
