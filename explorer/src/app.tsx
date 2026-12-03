@@ -192,6 +192,11 @@ function applyPrimaryColor(messages: readonly Message[], primaryColor: string): 
   });
 }
 
+/** An expression error from a function whose input had no value (`received: undefined`). */
+function isMissingInputError(error: {readonly code: string; readonly message: string}): boolean {
+  return error.code === 'EXPRESSION_ERROR' && /"received":\s*"undefined"/.test(error.message);
+}
+
 /** What one session of the processor plays. A new object starts a new session. */
 interface SessionConfig {
   readonly example: Example;
@@ -248,9 +253,16 @@ function createRun(config: SessionConfig): Run {
       },
     );
   const surfaceErrors = processor.onSurfaceCreated(surface =>
-    surface.onError.subscribe(error =>
-      addLog('Error', {code: error.code, message: error.message}, true),
-    ),
+    surface.onError.subscribe(error => {
+      const detail = {code: error.code, message: error.message};
+      // A function called before its input's data has arrived fails validation.
+      // While messages are still to come, that is expected: log it, not as an error.
+      if (cursor < messages.length && isMissingInputError(error)) {
+        addLog('Waiting for data', detail);
+      } else {
+        addLog('Error', detail, true);
+      }
+    }),
   );
   onCleanup(() => {
     surfaceErrors.unsubscribe();
