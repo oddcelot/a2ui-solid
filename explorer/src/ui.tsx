@@ -1,4 +1,4 @@
-import {createMemo} from 'solid-js';
+import {createMemo, For} from 'solid-js';
 import type {JSX} from '@solidjs/web';
 import styles from './app.module.css';
 import {highlightJson} from './highlight';
@@ -96,5 +96,79 @@ export function CodeEditor(props: {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * A header button that opens a panel of settings. The panel is a native
+ * popover: it opens in the top layer, closes on Escape or a click outside,
+ * and sits under its button through CSS anchor positioning.
+ */
+export function Menu(props: {
+  readonly id: string;
+  readonly icon: string;
+  readonly label: string;
+  /** The current setting, shown on the button. */
+  readonly summary?: string;
+  readonly children: JSX.Element;
+}) {
+  const anchor = `--${props.id}`;
+  return (
+    <>
+      <button
+        class={styles.menuButton}
+        popovertarget={props.id}
+        style={{'anchor-name': anchor}}
+        aria-label={props.summary ? `${props.label}: ${props.summary}` : props.label}
+        title={props.summary ? `${props.label}: ${props.summary}` : props.label}
+      >
+        <Icon name={props.icon} />
+        <span class={styles.menuButtonLabel}>{props.label}</span>
+        {props.summary ? <span class={styles.menuButtonSummary}>{props.summary}</span> : null}
+        <Icon name="expand_more" class={styles.menuChevron} />
+      </button>
+      <div
+        id={props.id}
+        popover="auto"
+        class={styles.menuPanel}
+        style={{'position-anchor': anchor}}
+        aria-label={props.label}
+      >
+        {props.children}
+      </div>
+    </>
+  );
+}
+
+/** A labeled group of exclusive options, each with a one-line description. */
+export function OptionGroup<T extends string>(props: {
+  readonly legend: string;
+  readonly name: string;
+  readonly options: readonly {readonly id: T; readonly label: string; readonly title: string}[];
+  readonly value: T;
+  readonly disabled?: boolean;
+  readonly onChange: (id: T) => void;
+}) {
+  return (
+    <fieldset class={styles.optionGroup} disabled={props.disabled}>
+      <legend>{props.legend}</legend>
+      <For each={props.options}>
+        {option => (
+          <label class={styles.option}>
+            <input
+              type="radio"
+              name={props.name}
+              value={option.id}
+              checked={props.value === option.id}
+              onChange={() => props.onChange(option.id)}
+            />
+            <span class={styles.optionText}>
+              <span class={styles.optionLabel}>{option.label}</span>
+              <span class={styles.optionDescription}>{option.title}</span>
+            </span>
+          </label>
+        )}
+      </For>
+    </fieldset>
   );
 }

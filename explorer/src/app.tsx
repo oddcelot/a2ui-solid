@@ -24,7 +24,7 @@ import {compareSemVer, MessageProcessor, type SurfaceModel} from '@a2ui/web_core
 import {basicCatalog as basicCatalogV1} from '@a2ui/web_core/catalogs/basic/v1';
 import styles from './app.module.css';
 import {Sidebar} from './sidebar';
-import {CodeEditor, CodeView, cx, Icon, Switch} from './ui';
+import {CodeEditor, CodeView, cx, Icon, Menu, OptionGroup, Switch} from './ui';
 import {demoCatalog, demoCatalogV09} from './demo-catalog';
 import {EXAMPLES, type Example, findExample, readLocation, type SpecVersion} from './examples';
 import {streamFromAgent} from './agent';
@@ -640,107 +640,105 @@ export function App() {
             </button>
           </div>
 
-          <div class={styles.toggles}>
-            <div class={styles.labeledControl}>
-              <span id="stream-label">Stream</span>
-              <div class={styles.segmented} role="radiogroup" aria-labelledby="stream-label">
-                <For each={STREAM_MODES}>
-                  {mode => (
-                    <button
-                      role="radio"
-                      aria-checked={stream() === mode.id ? 'true' : 'false'}
-                      class={cx(styles.segment, stream() === mode.id && styles.segmentActive)}
-                      title={mode.title}
-                      onClick={() => {
+          {/* How messages are streamed: pace, order and source, in one menu. */}
+          <Menu
+            id="stream-menu"
+            icon="stream"
+            label="Stream"
+            summary={
+              stream() === 'off'
+                ? 'Off'
+                : [
+                    STREAM_MODES.find(item => item.id === stream())?.label,
+                    STREAM_ORDERS.find(item => item.id === order())?.label,
+                    STREAM_SOURCES.find(item => item.id === source())?.label,
+                  ].join(' · ')
+            }
+          >
+            <OptionGroup
+              legend="Pace"
+              name="stream-pace"
+              options={STREAM_MODES}
+              value={stream()}
+              onChange={id => {
+                setAutoplay(true);
+                setStream(id);
+              }}
+            />
+            <OptionGroup
+              legend="Order"
+              name="stream-order"
+              options={STREAM_ORDERS}
+              value={order()}
+              disabled={stream() === 'off'}
+              onChange={id => {
+                setAutoplay(true);
+                setOrder(id);
+              }}
+            />
+            <OptionGroup
+              legend="Source"
+              name="stream-source"
+              options={STREAM_SOURCES}
+              value={source()}
+              disabled={stream() === 'off'}
+              onChange={id => {
+                setAutoplay(true);
+                setSource(id);
+              }}
+            />
+          </Menu>
+
+          {/* How the preview looks. */}
+          <Menu id="view-menu" icon="tune" label="View">
+            <div class={styles.menuRow}>
+              <Switch
+                label="Skeletons"
+                title="Show a skeleton until a surface's root arrives, and errors for broken components"
+                checked={showFallbacks()}
+                onChange={setShowFallbacks}
+              />
+            </div>
+            <div class={styles.menuRow}>
+              <span class={styles.menuRowLabel}>Primary color</span>
+              {/* Before v1.0 a surface takes its primary color from its theme; v1.0 uses the catalog's. */}
+              <Show
+                when={version() === 'v0.9'}
+                fallback={<span class={styles.menuNote}>v1.0 uses the catalog's colors</span>}
+              >
+                <div class={styles.colorControl}>
+                  <label class={styles.swatch} title="Primary color">
+                    <input
+                      type="color"
+                      aria-label="Primary color"
+                      value={primaryColor() || DEFAULT_PRIMARY_COLOR}
+                      onInput={event => {
                         setAutoplay(true);
-                        setStream(mode.id);
+                        setPrimaryColor(event.currentTarget.value);
                       }}
-                    >
-                      {mode.label}
-                    </button>
-                  )}
-                </For>
-              </div>
-              <Show when={stream() !== 'off'}>
-                <select
-                  class={styles.select}
-                  aria-label="Stream order"
-                  title={STREAM_ORDERS.find(item => item.id === order())?.title}
-                  value={order()}
-                  onChange={event => {
-                    setAutoplay(true);
-                    setOrder(event.currentTarget.value as StreamOrder);
-                  }}
-                >
-                  <For each={STREAM_ORDERS}>
-                    {item => (
-                      <option value={item.id} title={item.title}>
-                        {item.label}
-                      </option>
-                    )}
-                  </For>
-                </select>
-                <div class={styles.segmented} role="radiogroup" aria-label="Stream source">
-                  <For each={STREAM_SOURCES}>
-                    {item => (
-                      <button
-                        role="radio"
-                        aria-checked={source() === item.id ? 'true' : 'false'}
-                        class={cx(styles.segment, source() === item.id && styles.segmentActive)}
-                        title={item.title}
-                        onClick={() => {
-                          setAutoplay(true);
-                          setSource(item.id);
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    )}
-                  </For>
+                    />
+                    <span
+                      class={cx(styles.swatchChip, !primaryColor() && styles.swatchChipEmpty)}
+                      style={{'background-color': primaryColor() || 'transparent'}}
+                      aria-hidden="true"
+                    />
+                  </label>
+                  <button
+                    class={styles.iconButton}
+                    disabled={!primaryColor()}
+                    onClick={() => {
+                      setAutoplay(true);
+                      setPrimaryColor('');
+                    }}
+                    aria-label="Use the example's own color"
+                    title="Use the example's own color"
+                  >
+                    <Icon name="format_color_reset" />
+                  </button>
                 </div>
               </Show>
             </div>
-            <Switch
-              label="Skeletons"
-              title="Show skeletons for components that have not arrived yet, and errors for broken ones"
-              checked={showFallbacks()}
-              onChange={setShowFallbacks}
-            />
-          </div>
-
-          {/* Before v1.0 a surface takes its primary color from its theme; v1.0 uses the catalog's. */}
-          <Show when={version() === 'v0.9'}>
-            <div class={styles.colorControl}>
-              <label class={styles.swatch} title="Primary color">
-                <input
-                  type="color"
-                  aria-label="Primary color"
-                  value={primaryColor() || DEFAULT_PRIMARY_COLOR}
-                  onInput={event => {
-                    setAutoplay(true);
-                    setPrimaryColor(event.currentTarget.value);
-                  }}
-                />
-                <span
-                  class={cx(styles.swatchChip, !primaryColor() && styles.swatchChipEmpty)}
-                  style={{'background-color': primaryColor() || 'transparent'}}
-                  aria-hidden="true"
-                />
-              </label>
-              <button
-                class={styles.iconButton}
-                disabled={!primaryColor()}
-                onClick={() => {
-                  setAutoplay(true);
-                  setPrimaryColor('');
-                }}
-                aria-label="Use the example's own color"
-                title="Use the example's own color"
-              >
-                <Icon name="format_color_reset" />
-              </button>
-            </div>
-          </Show>
+          </Menu>
 
           <button
             class={styles.iconButton}
