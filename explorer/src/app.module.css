@@ -7,6 +7,8 @@
   --well: rgba(2, 6, 23, 0.55);
   --line: rgba(148, 163, 184, 0.16);
   --line-strong: rgba(148, 163, 184, 0.28);
+  /* The inspector's tab row, and the sidebar's hint row that lines up with it. */
+  --bar-height: 38px;
   --text: #e2e8f0;
   --text-strong: #f8fafc;
   --muted: #94a3b8;
@@ -727,8 +729,11 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+  box-sizing: content-box;
+  height: var(--bar-height);
   margin: 0;
-  padding: 10px 14px;
+  padding: 0 14px;
   border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--faint);
@@ -896,7 +901,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
+  height: var(--bar-height);
   padding: 0 12px;
   border: 0;
   border-bottom: 2px solid transparent;
