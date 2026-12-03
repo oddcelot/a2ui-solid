@@ -21,11 +21,10 @@ import {
   type SolidCatalogComponent,
 } from 'a2ui-solid';
 import {compareSemVer, MessageProcessor, type SurfaceModel} from '@a2ui/web_core';
-import {basicCatalog as basicCatalogV1} from '@a2ui/web_core/catalogs/basic/v1';
 import styles from './app.module.css';
 import {Sidebar} from './sidebar';
 import {CodeEditor, CodeView, cx, Icon, Menu, OptionGroup, Switch} from './ui';
-import {demoCatalog, demoCatalogV09} from './demo-catalog';
+import {type BasicRenderer, CATALOGS} from './demo-catalog';
 import {EXAMPLES, type Example, findExample, readLocation, type SpecVersion} from './examples';
 import {streamFromAgent} from './agent';
 import {handleMcpToolAction, observeMcpApps} from './mcp';
@@ -110,9 +109,25 @@ const STREAM_SOURCES: readonly {
   },
 ];
 
-const DEFAULT_PRIMARY_COLOR = '#1177ee';
+const BASIC_RENDERERS: readonly {
+  readonly id: BasicRenderer;
+  readonly label: string;
+  readonly title: string;
+}[] = [
+  {
+    id: 'solid',
+    label: 'Solid',
+    title:
+      "a2ui-solid's components for Text, Image, Icon, Divider, Button, Row, Column, Card and List",
+  },
+  {
+    id: 'lit',
+    label: 'Lit',
+    title: "web_core's Lit elements for every basic component, as in the other renderers",
+  },
+];
 
-const CATALOGS = [demoCatalog, basicCatalogV1, demoCatalogV09, mcpCatalog as never];
+const DEFAULT_PRIMARY_COLOR = '#1177ee';
 
 // Before the root arrives, a block skeleton stands in for the surface; other pending
 // components show nothing (see skeletonFallbacks). Broken components show a short error.
@@ -168,6 +183,7 @@ interface SessionConfig {
   readonly stream: StreamMode;
   readonly source: StreamSource;
   readonly autoplay: boolean;
+  readonly renderer: BasicRenderer;
 }
 
 /** A processor playing a session's messages, and what the inspector shows of it. */
@@ -191,7 +207,7 @@ interface Run {
  * signal after the flush that created the run.
  */
 function createRun(config: SessionConfig): Run {
-  const {messages, stream, source, autoplay} = config;
+  const {messages, stream, source, autoplay, renderer} = config;
   let nextLogId = 0;
   let cursor = 0;
   // Entries logged before the log signal exists, then the signal's setter.
@@ -206,12 +222,15 @@ function createRun(config: SessionConfig): Run {
   };
 
   const processor: MessageProcessor<SolidCatalogComponent> =
-    new MessageProcessor<SolidCatalogComponent>(CATALOGS, action => {
-      addLog(action.name || 'Action', action);
-      handleMcpToolAction(action, processor as never).catch((error: unknown) =>
-        addLog('Error', errorText(error), true),
-      );
-    });
+    new MessageProcessor<SolidCatalogComponent>(
+      [...CATALOGS[renderer], mcpCatalog as never],
+      action => {
+        addLog(action.name || 'Action', action);
+        handleMcpToolAction(action, processor as never).catch((error: unknown) =>
+          addLog('Error', errorText(error), true),
+        );
+      },
+    );
   const surfaceErrors = processor.onSurfaceCreated(surface =>
     surface.onError.subscribe(error =>
       addLog('Error', {code: error.code, message: error.message}, true),
@@ -360,6 +379,11 @@ export function App() {
   const [order, setOrder] = createSignal<StreamOrder>('shell');
   const [source, setSource] = createSignal<StreamSource>('browser');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
+  const [renderer, setRenderer] = createStored<BasicRenderer>(
+    'playground.renderer',
+    'solid',
+    text => (text === 'solid' || text === 'lit' ? text : undefined),
+  );
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
   const [primaryColor, setPrimaryColor] = createSignal(DEFAULT_PRIMARY_COLOR);
@@ -398,6 +422,7 @@ export function App() {
       stream: stream(),
       source: source(),
       autoplay: autoplay(),
+      renderer: renderer(),
     };
   });
   const current = createMemo(() => createRun(session()));
@@ -690,7 +715,22 @@ export function App() {
           </Menu>
 
           {/* How the preview looks. */}
-          <Menu id="view-menu" icon="tune" label="View">
+          <Menu
+            id="view-menu"
+            icon="tune"
+            label="View"
+            summary={renderer() === 'lit' ? 'Lit components' : undefined}
+          >
+            <OptionGroup
+              legend="Basic components"
+              name="basic-renderer"
+              options={BASIC_RENDERERS}
+              value={renderer()}
+              onChange={id => {
+                setAutoplay(true);
+                setRenderer(id);
+              }}
+            />
             <div class={styles.menuRow}>
               <Switch
                 label="Skeletons"

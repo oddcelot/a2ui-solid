@@ -428,7 +428,8 @@
   padding: 4px 8px;
 }
 
-.menuRow + .menuRow {
+.menuRow + .menuRow,
+.optionGroup + .menuRow {
   border-top: 1px solid var(--line);
 }
 

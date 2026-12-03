@@ -18,19 +18,13 @@ The repository uses [Vite+](https://viteplus.dev/) (`vp`) for building, testing,
 pnpm install
 pnpm build       # build the package and the explorer (the explorer's type check needs the package's types)
 pnpm check       # format, lint and type check (`pnpm check:fix` fixes what it can)
-pnpm test        # unit and conformance tests
+pnpm test        # unit tests, and the conformance suites against both basic catalogs
 pnpm dev         # run the explorer
 ```
 
 Lint and format settings live in the root `vite.config.ts`.
 
-`patches/` holds a pnpm patch for `@a2ui/web_core` 0.17.0, used only inside this repository (the published package depends on stock `web_core`). It adds three changes that are not released upstream:
-
-1. The fallback request from [a2ui-project/a2ui#4500](https://github.com/a2ui-project/a2ui/issues/4500), so skeletons show inside basic catalog containers.
-2. Avatar and icon images keep their size in a Row, instead of shrinking into an oval.
-3. Text and Image show a placeholder while the data they are bound to has not arrived. This is a trial for the playground's "Shell first" stream order and is not proposed upstream yet.
-
-Remove each part once a `web_core` release includes it.
+The playground renders the basic components with Solid. Its View menu switches them to web_core's Lit elements, to compare the two.
 
 The playground runs as a Cloudflare Worker: static assets for the page, plus the Worker for the agent's server function (`explorer/wrangler.jsonc`, `explorer/src/worker.ts`). `@cloudflare/vite-plugin` runs the Worker in Cloudflare's runtime in `pnpm dev` and `vp preview` too. To deploy, run `pnpm build`, then `pnpm --filter a2ui-solid-explorer deploy`.
 

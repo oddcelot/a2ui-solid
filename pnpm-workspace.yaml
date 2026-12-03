@@ -17,8 +17,6 @@ peerDependencyRules:
     - vitest
   allowedVersions:
     vitest: "*"
-patchedDependencies:
-  "@a2ui/web_core@0.17.0": patches/@a2ui__web_core@0.17.0.patch
 # Install scripts these packages ship are not needed: their binaries come from
 # platform packages. Listed as false so installs do not stop to ask.
 allowBuilds:

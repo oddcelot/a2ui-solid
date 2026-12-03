@@ -7,6 +7,7 @@ import {
   createNodeAction,
   type SolidCatalogComponent,
 } from 'a2ui-solid';
+import {withSolidBasicComponents} from 'a2ui-solid/catalogs/basic/v1';
 import {Catalog} from '@a2ui/web_core';
 import {basicCatalog} from '@a2ui/web_core/catalogs/basic/v1';
 import {BASIC_FUNCTIONS, basicCatalog as basicCatalogV09} from '@a2ui/web_core/v0_9/basic_catalog';
@@ -105,7 +106,7 @@ const SolidLinkButton = createComponentImplementation(
   },
 );
 
-export const demoCatalog = new Catalog<SolidCatalogComponent>(
+const demoCatalog = new Catalog<SolidCatalogComponent>(
   DEMO_CATALOG_ID,
   '1.0',
   [...basicCatalog.components.values(), MarkdownPreview, SolidRating, SolidLinkButton],
@@ -116,7 +117,7 @@ export const demoCatalog = new Catalog<SolidCatalogComponent>(
  * The v0.9 basic catalog with the explorer's custom components, under the
  * basic catalog's id, so v0.9 examples such as Native Grid can use them.
  */
-export const demoCatalogV09 = new Catalog<SolidCatalogComponent>(
+const demoCatalogV09 = new Catalog<SolidCatalogComponent>(
   basicCatalogV09.id,
   '0.9',
   [
@@ -127,6 +128,25 @@ export const demoCatalogV09 = new Catalog<SolidCatalogComponent>(
   BASIC_FUNCTIONS,
   basicCatalogV09.themeSchema,
 );
+
+/** Which implementation renders the basic catalog's components. */
+export type BasicRenderer = 'solid' | 'lit';
+
+/** The playground's catalogs with web_core's Lit basic components. */
+const LIT_CATALOGS = [
+  demoCatalog,
+  basicCatalog as Catalog<SolidCatalogComponent>,
+  demoCatalogV09,
+] as const;
+
+/**
+ * The playground's catalogs, with the basic components rendered by Solid
+ * (a2ui-solid's) or by Lit (web_core's).
+ */
+export const CATALOGS: Record<BasicRenderer, readonly Catalog<SolidCatalogComponent>[]> = {
+  lit: LIT_CATALOGS,
+  solid: LIT_CATALOGS.map(catalog => withSolidBasicComponents(catalog)),
+};
 
 /** The Solid demo, as agent messages. */
 export const solidDemo = {
