@@ -16,17 +16,37 @@
  * Modified for a2ui-solid.
  */
 
-import {type Element, Match, Switch} from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  type Element,
+  For,
+  Match,
+  Show,
+  Switch,
+  untrack,
+} from 'solid-js';
 import {
   ALIGN_MAP,
   type BasicView,
+  type ChildToken,
   Children,
   childList,
   defineBasicView,
   JUSTIFY_MAP,
+  hostProperty,
   stringProp,
+  textOf,
 } from './basic-view';
-import {BUTTON_STYLES, CARD_STYLES, COLUMN_STYLES, LIST_STYLES, ROW_STYLES} from './styles';
+import {
+  BUTTON_STYLES,
+  CARD_STYLES,
+  COLUMN_STYLES,
+  LIST_STYLES,
+  MODAL_STYLES,
+  ROW_STYLES,
+  TABS_STYLES,
+} from './styles';
 
 /**
  * Row and Column: the host is the flex container of the children, as the
@@ -151,5 +171,111 @@ export const List = defineBasicView('List', LIST_STYLES, 'box', view => {
         </div>
       </Match>
     </Switch>
+  );
+});
+
+interface Tab {
+  readonly title: unknown;
+  readonly child: ChildToken;
+}
+
+export const Tabs = defineBasicView('Tabs', TABS_STYLES, 'box', view => {
+  const {props} = view;
+  const [chosen, setChosen] = createSignal(0);
+  const tabs = (): readonly Tab[] => (Array.isArray(props['tabs']) ? (props['tabs'] as Tab[]) : []);
+  // A tab list that got shorter falls back to the first tab.
+  const active = () => (chosen() < tabs().length ? chosen() : 0);
+  hostProperty(view.host, 'activeIndex', () => untrack(active), setChosen);
+  const panelId = `${view.domId}-tabpanel`;
+  const tabId = (index: number) => `${view.domId}-tab-${index}`;
+
+  return (
+    <Show when={Array.isArray(props['tabs'])}>
+      <div class="a2ui-tabs">
+        <div
+          class="a2ui-tab-bar"
+          role="tablist"
+          aria-label={view.label()}
+          aria-description={view.description()}
+        >
+          {/* By position: the tab list is rebuilt with each change to the props. */}
+          <For each={tabs()} keyed={false}>
+            {(tab, index) => (
+              <button
+                type="button"
+                role="tab"
+                id={tabId(index)}
+                aria-selected={index === active() ? 'true' : 'false'}
+                aria-controls={panelId}
+                class={
+                  index === active() ? 'a2ui-tab-button a2ui-tab-button-active' : 'a2ui-tab-button'
+                }
+                onClick={() => setChosen(index)}
+              >
+                {textOf(tab().title)}
+              </button>
+            )}
+          </For>
+        </div>
+        <div
+          class="a2ui-tab-content"
+          role="tabpanel"
+          id={panelId}
+          aria-labelledby={tabs()[active()] ? tabId(active()) : undefined}
+        >
+          <Children each={tabs()[active()]?.child ? [tabs()[active()]!.child] : []}>
+            {child => view.buildChild(child)}
+          </Children>
+        </div>
+      </div>
+    </Show>
+  );
+});
+
+export const Modal = defineBasicView('Modal', MODAL_STYLES, 'box', view => {
+  const {props} = view;
+  const [open, setOpen] = createSignal(false);
+  hostProperty(view.host, 'isOpen', () => untrack(open), setOpen);
+  let dialog: HTMLDialogElement | undefined;
+  // Shown as a modal dialog once rendered, which puts it in the browser's top
+  // layer: above the page, closed by Escape, with focus kept inside. Without
+  // `showModal()` (jsdom) it is a plain open dialog.
+  createEffect(open, isOpen => {
+    if (!isOpen || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  });
+  const single = (key: string): readonly ChildToken[] =>
+    props[key] ? [props[key] as ChildToken] : [];
+
+  return (
+    <div class="a2ui-modal-wrapper">
+      <div class="a2ui-modal-trigger" onClick={() => setOpen(true)}>
+        <Children each={single('trigger')}>{child => view.buildChild(child)}</Children>
+      </div>
+      <Show when={open()}>
+        <dialog
+          ref={element => (dialog = element)}
+          class="a2ui-modal-dialog"
+          aria-label={view.label()}
+          aria-description={view.description()}
+          onClose={() => setOpen(false)}
+        >
+          <div class="a2ui-modal-overlay" onClick={() => setOpen(false)}>
+            <div class="a2ui-modal-content" onClick={event => event.stopPropagation()}>
+              <button
+                type="button"
+                class="a2ui-modal-close"
+                aria-label="Close"
+                onClick={() => setOpen(false)}
+              >
+                ×
+              </button>
+              <Children each={single('content')}>{child => view.buildChild(child)}</Children>
+            </div>
+          </div>
+        </dialog>
+      </Show>
+    </div>
   );
 });

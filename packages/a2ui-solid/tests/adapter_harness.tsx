@@ -1018,8 +1018,9 @@ async function performStepOperation(state: HarnessState, step: AdapterStep): Pro
   if (step.op === 'user_input') {
     const compEl = findComponentElement(container, targetId);
     expect(compEl, `Component element for "${targetId}"`).toBeDefined();
-    const tag = compEl!.tagName.toLowerCase();
-    if (tag === 'a2ui-checkbox' || typeof step.inputValue === 'boolean') {
+    // The component's type, whether a Lit or a Solid element renders it.
+    const kind = (compEl as unknown as A2uiWebComponentElement).node?.type.toLowerCase() ?? '';
+    if (kind === 'checkbox' || typeof step.inputValue === 'boolean') {
       const checkbox = compEl!.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
       expect(checkbox, `Checkbox input for "${targetId}"`).not.toBeNull();
       await act(async () => {
@@ -1028,7 +1029,7 @@ async function performStepOperation(state: HarnessState, step: AdapterStep): Pro
       });
       return;
     }
-    if (tag === 'a2ui-choicepicker' || Array.isArray(step.inputValue)) {
+    if (kind === 'choicepicker' || Array.isArray(step.inputValue)) {
       const values = (Array.isArray(step.inputValue) ? step.inputValue : [step.inputValue]).map(
         String,
       );
@@ -1047,7 +1048,7 @@ async function performStepOperation(state: HarnessState, step: AdapterStep): Pro
       });
       return;
     }
-    if (tag === 'a2ui-tabs') {
+    if (kind === 'tabs') {
       const tabButtons = Array.from(
         compEl!.querySelectorAll('button.a2ui-tab-button'),
       ) as HTMLButtonElement[];
@@ -1058,7 +1059,7 @@ async function performStepOperation(state: HarnessState, step: AdapterStep): Pro
       });
       return;
     }
-    if (tag === 'a2ui-slider') {
+    if (kind === 'slider') {
       const slider = compEl!.querySelector('input[type="range"]') as HTMLInputElement | null;
       expect(slider, `Range input for "${targetId}"`).not.toBeNull();
       await act(async () => {
@@ -1067,7 +1068,7 @@ async function performStepOperation(state: HarnessState, step: AdapterStep): Pro
       });
       return;
     }
-    if (tag === 'a2ui-datetimeinput') {
+    if (kind === 'datetimeinput') {
       const raw = String(step.inputValue ?? '');
       const [datePart, timePart] = raw.includes('T') ? raw.split('T') : [raw, ''];
       const dateInput = compEl!.querySelector('input[type="date"]') as HTMLInputElement | null;

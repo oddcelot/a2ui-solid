@@ -61,18 +61,10 @@ function render(
 }
 
 describe('the Solid basic catalog', () => {
-  it('replaces the nine components and keeps the rest of the catalog', () => {
-    expect(SOLID_BASIC_COMPONENTS).toEqual([
-      'Text',
-      'Image',
-      'Icon',
-      'Divider',
-      'Button',
-      'Row',
-      'Column',
-      'Card',
-      'List',
-    ]);
+  it('replaces every component and keeps the rest of the catalog', () => {
+    expect([...SOLID_BASIC_COMPONENTS].sort()).toEqual(
+      [...litBasicCatalog.components.keys()].sort(),
+    );
     expect(basicCatalog.id).toBe(litBasicCatalog.id);
     expect([...basicCatalog.components.keys()]).toEqual([...litBasicCatalog.components.keys()]);
     expect(basicCatalog.functions).toBe(litBasicCatalog.functions);
@@ -80,10 +72,9 @@ describe('the Solid basic catalog', () => {
       tagName: 'a2ui-solid-basic-text',
       schema: litBasicCatalog.components.get('Text')!.schema,
     });
-    // Inputs stay web_core's Lit elements.
-    expect(basicCatalog.components.get('TextField')).toBe(
-      litBasicCatalog.components.get('TextField'),
-    );
+    for (const entry of basicCatalog.components.values()) {
+      expect((entry as {tagName: string}).tagName).toMatch(/^a2ui-solid-basic-/);
+    }
   });
 
   it('keeps a component a catalog brings itself, and returns the same entries each time', () => {
@@ -94,7 +85,12 @@ describe('the Solid basic catalog', () => {
     expect(copy.components.get('Row')).toBe(basicCatalog.components.get('Row'));
   });
 
-  it('renders the components with Solid, nested in each other and around Lit inputs', async () => {
+  it('renders the components with Solid, nested in each other and around a Lit input', async () => {
+    // web_core's Lit TextField among the Solid components: the two kinds nest.
+    const mixed = new Catalog<SolidCatalogComponent>(basicCatalog.id, '1.0', [
+      ...[...basicCatalog.components.values()].filter(entry => entry.name !== 'TextField'),
+      litBasicCatalog.components.get('TextField')! as SolidCatalogComponent,
+    ]);
     const {container, dispose} = render(
       [
         {id: 'root', component: 'Card', child: 'column'},
@@ -113,7 +109,7 @@ describe('the Solid basic catalog', () => {
         {id: 'divider', component: 'Divider'},
         {id: 'name', component: 'TextField', label: 'Name', value: {'@path': '/name'}},
       ],
-      {dataModel: {name: 'Ada'}},
+      {dataModel: {name: 'Ada'}, catalog: mixed},
     );
     await settle();
     expect(container.querySelector('a2ui-solid-basic-card > .a2ui-card')).not.toBeNull();
@@ -129,13 +125,152 @@ describe('the Solid basic catalog', () => {
     );
     expect(container.querySelector('button.a2ui-button')!.textContent).toBe('Go');
     expect(container.querySelector('hr.a2ui-divider-horizontal')).not.toBeNull();
-    // A Lit input inside a Solid Column.
+    // The Lit input inside a Solid Column.
     await waitFor(() =>
       expect(container.querySelector<HTMLInputElement>('a2ui-basic-textfield input')?.value).toBe(
         'Ada',
       ),
     );
     expect(container.querySelector('a2ui-basic-text, a2ui-basic-row, a2ui-card')).toBeNull();
+    dispose();
+  });
+
+  it('shows validation errors on an input and links them with aria-describedby', async () => {
+    const {container, setData, dispose} = render(
+      [
+        {
+          id: 'root',
+          component: 'TextField',
+          label: 'Email',
+          value: {'@path': '/email'},
+          '@checks': [
+            {
+              condition: {'@call': 'required', args: {value: {'@path': '/email'}}},
+              message: 'Needed',
+            },
+          ],
+        },
+      ],
+      {dataModel: {email: ''}},
+    );
+    await settle();
+    const input = container.querySelector<HTMLInputElement>('input')!;
+    const label = container.querySelector('label')!;
+    expect(label.getAttribute('for')).toBe(input.id);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const errors = container.querySelector(`#${input.getAttribute('aria-describedby')}`)!;
+    expect(errors.textContent).toBe('Needed');
+
+    input.value = 'ada@example.com';
+    input.dispatchEvent(new InputEvent('input', {bubbles: true}));
+    await settle();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(container.querySelector('.a2ui-error-message')).toBeNull();
+    setData('/email', 'grace@example.com');
+    await settle();
+    expect(input.value).toBe('grace@example.com');
+    dispose();
+  });
+
+  it('filters and toggles the choices of a ChoicePicker, as chips too', async () => {
+    const options = [
+      {label: 'Apple', value: 'a'},
+      {label: 'Banana', value: 'b'},
+      {label: 'Cherry', value: 'c'},
+    ];
+    const {container, surface, dispose} = render(
+      [
+        {id: 'root', component: 'Column', children: ['fruit', 'chips']},
+        {
+          id: 'fruit',
+          component: 'ChoicePicker',
+          options,
+          value: {'@path': '/fruit'},
+          variant: 'multipleSelection',
+          filterable: true,
+        },
+        {
+          id: 'chips',
+          component: 'ChoicePicker',
+          options,
+          value: {'@path': '/chip'},
+          displayStyle: 'chips',
+        },
+      ],
+      {dataModel: {fruit: ['a'], chip: []}},
+    );
+    await settle();
+    const filter = container.querySelector<HTMLInputElement>('.a2ui-filter-input')!;
+    filter.value = 'an';
+    filter.dispatchEvent(new InputEvent('input', {bubbles: true}));
+    await settle();
+    const picker = container.querySelector('a2ui-solid-basic-choicepicker')!;
+    expect([...picker.querySelectorAll('.a2ui-option-text')].map(e => e.textContent)).toEqual([
+      'Banana',
+    ]);
+    const banana = picker.querySelector<HTMLInputElement>('input.a2ui-option-input')!;
+    banana.checked = true;
+    banana.dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    expect(surface.dataModel.get('/fruit')).toEqual(['a', 'b']);
+
+    const chip = [...container.querySelectorAll<HTMLButtonElement>('.a2ui-chip')][2]!;
+    chip.click();
+    await settle();
+    expect(surface.dataModel.get('/chip')).toEqual(['c']);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(chip.classList.contains('a2ui-chip-selected')).toBe(true);
+    dispose();
+  });
+
+  it('switches tabs and opens and closes a modal, with activeIndex and isOpen on the hosts', async () => {
+    const {container, dispose} = render([
+      {id: 'root', component: 'Column', children: ['tabs', 'modal']},
+      {
+        id: 'tabs',
+        component: 'Tabs',
+        tabs: [
+          {title: 'One', child: 'one'},
+          {title: 'Two', child: 'two'},
+        ],
+      },
+      {id: 'one', component: 'Text', text: 'First tab'},
+      {id: 'two', component: 'Text', text: 'Second tab'},
+      {id: 'modal', component: 'Modal', trigger: 'open', content: 'body'},
+      {id: 'open', component: 'Button', child: 'open_label', action: {event: {name: 'noop'}}},
+      {id: 'open_label', component: 'Text', text: 'Open'},
+      {id: 'body', component: 'Text', text: 'In the dialog'},
+    ]);
+    await settle();
+    const tabs = container.querySelector('a2ui-solid-basic-tabs') as HTMLElement & {
+      activeIndex: number;
+    };
+    expect(container.querySelector('[role=tabpanel]')!.textContent).toBe('First tab');
+    container.querySelectorAll<HTMLButtonElement>('[role=tab]')[1]!.click();
+    await settle();
+    expect(container.querySelector('[role=tabpanel]')!.textContent).toBe('Second tab');
+    expect(tabs.activeIndex).toBe(1);
+    tabs.activeIndex = 0;
+    await settle();
+    expect(container.querySelector('[role=tabpanel]')!.textContent).toBe('First tab');
+
+    const modal = container.querySelector('a2ui-solid-basic-modal') as HTMLElement & {
+      isOpen: boolean;
+    };
+    expect(container.querySelector('dialog')).toBeNull();
+    container.querySelector<HTMLButtonElement>('.a2ui-modal-trigger button')!.click();
+    await settle();
+    const dialog = container.querySelector('dialog')!;
+    expect(dialog.open).toBe(true);
+    expect(modal.isOpen).toBe(true);
+    // A click inside the content leaves it open; the close button closes it.
+    container.querySelector<HTMLElement>('.a2ui-modal-content')!.click();
+    await settle();
+    expect(container.querySelector('dialog')).not.toBeNull();
+    container.querySelector<HTMLButtonElement>('.a2ui-modal-close')!.click();
+    await settle();
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(modal.isOpen).toBe(false);
     dispose();
   });
 

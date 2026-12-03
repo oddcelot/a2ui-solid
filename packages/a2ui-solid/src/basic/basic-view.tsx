@@ -16,7 +16,16 @@
  * Modified for a2ui-solid.
  */
 
-import {type Component, createRenderEffect, type Element, For, useContext} from 'solid-js';
+import {
+  type Component,
+  createRenderEffect,
+  type Element,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+  useContext,
+} from 'solid-js';
 import {type ComponentNode, ResolvedBinding} from '@a2ui/web_core';
 import {
   computeColorVariant,
@@ -48,6 +57,18 @@ export interface BasicView {
    * value yet. Reading it subscribes to the prop.
    */
   readonly awaitingData: (key: string) => boolean;
+  /**
+   * A document-unique prefix for the ids that tie the component's labels,
+   * controls and error messages together (the node's id, as on web_core's
+   * elements).
+   */
+  readonly domId: string;
+  /** The host element the view renders in, when it renders in one. */
+  readonly host: HTMLElement | null;
+  /** Whether the component's checks failed: `isValid` is `false`. */
+  readonly invalid: () => boolean;
+  /** The id of the validation errors element while it shows errors, for `aria-describedby`. */
+  readonly errorId: () => string | undefined;
   /** Whether a prop is a function call, as opposed to a path or a literal. */
   readonly isCall: (key: string) => boolean;
   /**
@@ -159,6 +180,10 @@ export function defineBasicView(
 
     const content = render({
       props,
+      domId: node.id,
+      host: hostElement,
+      invalid: () => props['isValid'] === false,
+      errorId: () => (validationErrors(props).length > 0 ? `${node.id}-error` : undefined),
       label: () => attribute(accessibility()?.['label']),
       description: () => attribute(accessibility()?.['description']),
       node,
@@ -223,8 +248,45 @@ export function Children(props: {
 }): Element {
   return (
     <For each={props.each} keyed={childKey}>
-      {child => props.children(child())}
+      {/* A row's key pins its node, so the row reads its reference once. */}
+      {child => props.children(untrack(child))}
     </For>
+  );
+}
+
+/**
+ * Gives the host a property backed by view state, as web_core's elements
+ * have (`activeIndex` on Tabs, `isOpen` on Modal), until the view is disposed.
+ */
+export function hostProperty<T>(
+  host: HTMLElement | null,
+  name: string,
+  get: () => T,
+  set: (value: T) => void,
+): void {
+  if (!host) return;
+  Object.defineProperty(host, name, {configurable: true, get, set});
+  onCleanup(() => {
+    delete (host as unknown as Record<string, unknown>)[name];
+  });
+}
+
+/** The validation messages to show: those of a failed check, or none. */
+function validationErrors(props: Record<string, unknown>): readonly string[] {
+  const errors = props['validationErrors'];
+  return props['isValid'] === false && Array.isArray(errors) ? (errors as string[]) : [];
+}
+
+/** The validation messages of a failed check, as web_core's inputs show them. */
+export function ValidationErrors(props: {readonly view: BasicView}): Element {
+  return (
+    <Show when={validationErrors(props.view.props).length > 0}>
+      <div id={`${props.view.domId}-error`} class="a2ui-validation-errors">
+        <For each={validationErrors(props.view.props)}>
+          {message => <div class="a2ui-error-message">{message}</div>}
+        </For>
+      </div>
+    </Show>
   );
 }
 
@@ -248,14 +310,20 @@ export const ALIGN_MAP: Record<string, string> = {
   baseline: 'baseline',
 };
 
-/** Whether an accessibility value would produce an attribute. */
-function hasValue(value: unknown): boolean {
+/** Whether a value would produce an attribute or a visible label. */
+export function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
 }
 
 /** An accessibility value as an attribute, or `undefined` to leave it out. */
 function attribute(value: unknown): string | undefined {
   return hasValue(value) ? String(value as string | number | boolean) : undefined;
+}
+
+/** A prop as text: a string as is, a number or boolean written out, anything else empty. */
+export function textOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 }
 
 /** A string prop, or `undefined` when it is not a string. */

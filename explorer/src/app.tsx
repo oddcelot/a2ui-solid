@@ -139,8 +139,7 @@ const BASIC_RENDERERS: readonly {
   {
     id: 'solid',
     label: 'Solid',
-    title:
-      "a2ui-solid's components for Text, Image, Icon, Divider, Button, Row, Column, Card and List",
+    title: "a2ui-solid's Solid components for every basic component",
   },
   {
     id: 'lit',

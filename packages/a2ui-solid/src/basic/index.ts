@@ -5,8 +5,9 @@ import {A2uiSolidHost} from '../catalog/host-element';
 import {HOST_BOX, HOST_STYLES} from '../catalog/host-styles';
 import type {SolidCatalogComponent} from '../types';
 import type {BasicViewDefinition} from './basic-view';
-import {Button, Card, Column, List, Row} from './containers';
-import {Divider, Icon, Image} from './media';
+import {Button, Card, Column, List, Modal, Row, Tabs} from './containers';
+import {CheckBox, ChoicePicker, DateTimeInput, Slider, TextField} from './inputs';
+import {AudioPlayer, Divider, Icon, Image, Video} from './media';
 import {Text} from './text';
 
 /**
@@ -23,9 +24,18 @@ const SOLID_VIEWS: ReadonlyMap<string, BasicViewDefinition> = new Map([
   ['a2ui-basic-column', Column],
   ['a2ui-card', Card],
   ['a2ui-list', List],
+  ['a2ui-tabs', Tabs],
+  ['a2ui-modal', Modal],
+  ['a2ui-basic-textfield', TextField],
+  ['a2ui-checkbox', CheckBox],
+  ['a2ui-choicepicker', ChoicePicker],
+  ['a2ui-slider', Slider],
+  ['a2ui-datetimeinput', DateTimeInput],
+  ['a2ui-video', Video],
+  ['a2ui-audioplayer', AudioPlayer],
 ]);
 
-/** The names of the basic catalog components that have a Solid view. */
+/** The names of the basic catalog components that have a Solid view: all of them. */
 export const SOLID_BASIC_COMPONENTS: readonly string[] = [...SOLID_VIEWS.values()].map(
   view => view.name,
 );
@@ -64,16 +74,15 @@ function solidEntry(api: ComponentApi, definition: BasicViewDefinition): SolidCa
 }
 
 /**
- * Returns a copy of `catalog` in which the basic catalog components that
- * a2ui-solid implements (Text, Image, Icon, Divider, Button, Row, Column,
- * Card and List) render with Solid instead of web_core's Lit elements.
+ * Returns a copy of `catalog` in which web_core's basic catalog components
+ * render with Solid instead of as web_core's Lit elements.
  *
  * Only entries that are web_core's own elements are replaced, so a catalog
  * that brings its own `Text` keeps it. Each entry keeps its API (name,
  * schema, allowed parents and children), so the copy accepts exactly the
- * messages the original does, for v0.9 and v1.0 alike. The other components
- * (inputs, Tabs, Modal, media players) stay Lit elements; both kinds nest in
- * each other.
+ * messages the original does, for v0.9 and v1.0 alike. Other entries, such
+ * as Lit or Solid components of your own, stay as they are; every kind nests
+ * in every other.
  */
 export function withSolidBasicComponents<T extends ComponentApi>(
   catalog: Catalog<T>,

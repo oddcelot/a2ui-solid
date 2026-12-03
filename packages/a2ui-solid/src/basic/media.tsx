@@ -18,8 +18,14 @@
 
 import {createMemo, Show} from 'solid-js';
 import {sanitizeMediaUrl} from '@a2ui/web_core/universal';
-import {defineBasicView, stringProp} from './basic-view';
-import {DIVIDER_STYLES, ICON_STYLES, IMAGE_STYLES} from './styles';
+import {defineBasicView, hasValue, stringProp} from './basic-view';
+import {
+  AUDIO_PLAYER_STYLES,
+  DIVIDER_STYLES,
+  ICON_STYLES,
+  IMAGE_STYLES,
+  VIDEO_STYLES,
+} from './styles';
 
 const FIT_MAP: Record<string, string> = {
   contain: 'contain',
@@ -120,5 +126,49 @@ export const Divider = defineBasicView('Divider', DIVIDER_STYLES, 'box', view =>
       aria-label={view.label()}
       aria-description={view.description()}
     />
+  );
+});
+
+export const Video = defineBasicView('Video', VIDEO_STYLES, 'box', view => {
+  const {props} = view;
+  return (
+    <div class="a2ui-video-container">
+      <video
+        src={sanitizeMediaUrl(stringProp(props['url'])) ?? undefined}
+        // `posterUrl` is new in v1.0.
+        poster={sanitizeMediaUrl(stringProp(props['posterUrl'])) ?? undefined}
+        controls
+        class="a2ui-video"
+        aria-label={view.label()}
+        aria-description={view.description()}
+      >
+        Your browser does not support the video tag.
+      </video>
+    </div>
+  );
+});
+
+export const AudioPlayer = defineBasicView('AudioPlayer', AUDIO_PLAYER_STYLES, 'box', view => {
+  const {props} = view;
+  const descriptionId = `${view.domId}-desc`;
+  const hasDescription = () => hasValue(props['description']);
+  return (
+    <div class="a2ui-audio-player">
+      <Show when={hasDescription()}>
+        <div id={descriptionId} class="a2ui-audio-description">
+          {String(props['description'])}
+        </div>
+      </Show>
+      <audio
+        src={sanitizeMediaUrl(stringProp(props['url'])) ?? undefined}
+        controls
+        class="a2ui-audio"
+        aria-label={view.label()}
+        aria-labelledby={view.label() === undefined && hasDescription() ? descriptionId : undefined}
+        aria-description={view.description()}
+      >
+        Your browser does not support the audio tag.
+      </audio>
+    </div>
   );
 });
