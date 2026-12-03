@@ -750,6 +750,44 @@
   margin: 0 auto;
 }
 
+/* Side by side: one column per stream order, as wide as the preview allows. */
+.runsCompared {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.runsCompared .surfaces {
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+}
+
+.runsCompared .surface {
+  padding: 16px;
+}
+
+.runHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.runLabel {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.runCount {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
 .surface {
   padding: 24px;
   border: 1px solid var(--line);

@@ -64,6 +64,9 @@ const STREAM_MODES: readonly {
   },
 ];
 
+/** A stream order, or all of them side by side. */
+type OrderChoice = StreamOrder | 'compare';
+
 const STREAM_ORDERS: readonly {
   readonly id: StreamOrder;
   readonly label: string;
@@ -89,6 +92,19 @@ const STREAM_ORDERS: readonly {
     id: 'build',
     label: 'Build up',
     title: 'The data first, then the components one message each',
+  },
+];
+
+const ORDER_CHOICES: readonly {
+  readonly id: OrderChoice;
+  readonly label: string;
+  readonly title: string;
+}[] = [
+  ...STREAM_ORDERS,
+  {
+    id: 'compare',
+    label: 'Side by side',
+    title: 'All four orders at once, next to each other, at the same pace and from the same source',
   },
 ];
 
@@ -376,7 +392,7 @@ export function App() {
   const [version, setVersion] = createSignal<SpecVersion>(initial.version);
   const [selectedId, setSelectedId] = createSignal(findExample(initial.version, initial.id).id);
   const [stream, setStream] = createSignal<StreamMode>('off');
-  const [order, setOrder] = createSignal<StreamOrder>('shell');
+  const [order, setOrder] = createSignal<OrderChoice>('shell');
   const [source, setSource] = createSignal<StreamSource>('browser');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
   const [renderer, setRenderer] = createStored<BasicRenderer>(
@@ -414,22 +430,40 @@ export function App() {
     return create ? JSON.stringify(create, null, 2) : '';
   });
 
-  const session = createMemo<SessionConfig>(() => {
+  // Side by side plays one session per order; otherwise there is one session.
+  const comparing = () => stream() !== 'off' && order() === 'compare';
+  const sessions = createMemo(() => {
     run();
-    return {
-      example: example(),
-      messages: stream() === 'off' ? coloredMessages() : orderMessages(coloredMessages(), order()),
-      stream: stream(),
-      source: source(),
-      autoplay: autoplay(),
-      renderer: renderer(),
-    };
+    const choice = order();
+    const orders: readonly StreamOrder[] = comparing()
+      ? STREAM_ORDERS.map(item => item.id)
+      : [choice === 'compare' ? 'shell' : choice];
+    return orders.map(streamOrder => ({
+      order: streamOrder,
+      config: {
+        example: example(),
+        messages:
+          stream() === 'off' ? coloredMessages() : orderMessages(coloredMessages(), streamOrder),
+        stream: stream(),
+        source: source(),
+        autoplay: autoplay(),
+        renderer: renderer(),
+      } satisfies SessionConfig,
+    }));
   });
-  const current = createMemo(() => createRun(session()));
-  createEffect(
-    () => current(),
-    playing => playing.start(),
+  const runs = createMemo(() =>
+    sessions().map(session => ({order: session.order, run: createRun(session.config)})),
   );
+  // The inspector and the header show the first run (Shell first, when side by side).
+  const current = () => runs()[0]!.run;
+  createEffect(
+    () => runs(),
+    playing => {
+      const stops = playing.map(entry => entry.run.start());
+      return () => stops.forEach(stop => stop?.());
+    },
+  );
+  const orderLabel = (id: StreamOrder) => STREAM_ORDERS.find(item => item.id === id)?.label;
 
   const restart = (play: boolean) => {
     setAutoplay(play);
@@ -535,8 +569,11 @@ export function App() {
       .surfaces()
       .some(surface => invalidModels().includes(surface));
 
-  const sent = () => current().sent();
-  const total = () => current().messages.length;
+  // Side by side, the counter and the step buttons cover every run.
+  const sent = () => runs().reduce((sum, entry) => sum + entry.run.sent(), 0);
+  const total = () => runs().reduce((sum, entry) => sum + entry.run.messages.length, 0);
+  const sendNext = () => runs().forEach(entry => entry.run.send(1));
+  const sendAll = () => runs().forEach(entry => entry.run.send(entry.run.messages.length));
   // Messages can be stepped by hand unless the server is streaming them.
   const serverStreams = () => stream() !== 'off' && source() === 'server';
   const canAdvance = () => sent() < total() && !serverStreams();
@@ -631,7 +668,7 @@ export function App() {
             </button>
             <button
               class={styles.iconButton}
-              onClick={() => current().send(1)}
+              onClick={sendNext}
               disabled={!canAdvance()}
               aria-label="Send the next message"
               title="Send the next message"
@@ -640,7 +677,7 @@ export function App() {
             </button>
             <button
               class={styles.iconButton}
-              onClick={() => current().send(total())}
+              onClick={sendAll}
               disabled={!canAdvance()}
               aria-label="Send all messages"
               title="Send all messages"
@@ -675,7 +712,7 @@ export function App() {
                 ? 'Off'
                 : [
                     STREAM_MODES.find(item => item.id === stream())?.label,
-                    STREAM_ORDERS.find(item => item.id === order())?.label,
+                    ORDER_CHOICES.find(item => item.id === order())?.label,
                     STREAM_SOURCES.find(item => item.id === source())?.label,
                   ].join(' · ')
             }
@@ -693,7 +730,7 @@ export function App() {
             <OptionGroup
               legend="Order"
               name="stream-order"
-              options={STREAM_ORDERS}
+              options={ORDER_CHOICES}
               value={order()}
               disabled={stream() === 'off'}
               onChange={id => {
@@ -805,32 +842,45 @@ export function App() {
         <main class={styles.workspace}>
           <section class={styles.preview} aria-label="Preview">
             <p class={styles.previewDescription}>{example().description}</p>
-            <Show when={current()} keyed>
-              {playing => (
-                <div class={styles.surfaces}>
-                  <Show when={playing.surfaces().length === 0}>
-                    <div class={styles.previewEmpty}>
-                      <p>No surface yet.</p>
-                      <button class={styles.button} onClick={() => playing.send(1)}>
-                        <Icon name="skip_next" /> Send the first message
-                      </button>
-                    </div>
-                  </Show>
-                  <MarkdownContext value={renderMarkdown}>
-                    <For each={playing.surfaces()}>
-                      {surface => (
-                        <div class={styles.surface}>
-                          <A2uiSurface
-                            surface={surface}
-                            fallbacks={showFallbacks() ? fallbacks : undefined}
-                          />
+            <div class={comparing() ? styles.runsCompared : undefined}>
+              <For each={runs()}>
+                {entry => {
+                  const playing = entry.run;
+                  return (
+                    <div class={styles.surfaces}>
+                      <Show when={comparing()}>
+                        <div class={styles.runHeader}>
+                          <span class={styles.runLabel}>{orderLabel(entry.order)}</span>
+                          <span class={styles.runCount}>
+                            {`${playing.sent()} / ${playing.messages.length}`}
+                          </span>
                         </div>
-                      )}
-                    </For>
-                  </MarkdownContext>
-                </div>
-              )}
-            </Show>
+                      </Show>
+                      <Show when={playing.surfaces().length === 0}>
+                        <div class={styles.previewEmpty}>
+                          <p>No surface yet.</p>
+                          <button class={styles.button} onClick={() => playing.send(1)}>
+                            <Icon name="skip_next" /> Send the first message
+                          </button>
+                        </div>
+                      </Show>
+                      <MarkdownContext value={renderMarkdown}>
+                        <For each={playing.surfaces()}>
+                          {surface => (
+                            <div class={styles.surface}>
+                              <A2uiSurface
+                                surface={surface}
+                                fallbacks={showFallbacks() ? fallbacks : undefined}
+                              />
+                            </div>
+                          )}
+                        </For>
+                      </MarkdownContext>
+                    </div>
+                  );
+                }}
+              </For>
+            </div>
           </section>
 
           {/* The inspector: a resizable panel under the preview, with one tab per view. */}
