@@ -12,7 +12,15 @@ export interface AgentEvent {
   readonly sentAt: number;
 }
 
+/**
+ * The order the agent sends an example in:
+ * - `shell`: all components in one message, then the data one field at a time.
+ * - `components`: the components one message each, then the data one field at a time.
+ */
+export type AgentOrder = 'shell' | 'components';
+
 export interface AgentOptions {
+  readonly order: AgentOrder;
   /** Model output speed. */
   readonly tokensPerSecond: number;
   /** Wait before the first message, like a model's time to its first token. */
@@ -59,9 +67,10 @@ function dataFields(value: unknown, path: string): [string, unknown][] {
 
 /**
  * The order a shell-first agent sends an example in: the surface, all its
- * components in one message, then the data one field at a time.
+ * components (in one message, or one message each), then the data one field
+ * at a time.
  */
-function shellFirst(messages: readonly Message[]): Message[] {
+function shellFirst(messages: readonly Message[], oneByOne: boolean): Message[] {
   const result: Message[] = [];
   const waiting = new Map<unknown, Message[]>();
   const hasShell = new Set<unknown>();
@@ -80,8 +89,15 @@ function shellFirst(messages: readonly Message[]): Message[] {
       else waiting.set(surfaceId, [...(waiting.get(surfaceId) ?? []), message]);
       continue;
     }
-    result.push(message);
-    if ('updateComponents' in message) {
+    const update = message['updateComponents'] as Message | undefined;
+    if (update && oneByOne) {
+      for (const component of update['components'] as unknown[]) {
+        result.push({...message, updateComponents: {...update, components: [component]}});
+      }
+    } else {
+      result.push(message);
+    }
+    if (update) {
       hasShell.add(surfaceId);
       for (const early of waiting.get(surfaceId) ?? []) result.push(...split(early));
       waiting.delete(surfaceId);
@@ -99,12 +115,21 @@ function generationMs(message: Message, tokensPerSecond: number): number {
 
 /** Streams an example as a shell-first agent would, paced like model output. */
 async function* stream(id: string, options: AgentOptions, signal?: AbortSignal) {
-  const messages = shellFirst(findExample(id).messages);
+  const messages = shellFirst(findExample(id).messages, options.order === 'components');
   const start = Date.now();
-  await sleep(options.firstTokenMs, signal);
-  for (const message of messages) {
-    await sleep(generationMs(message, options.tokensPerSecond), signal);
-    yield {message, sentAt: Date.now() - start} satisfies AgentEvent;
+  let sent = 0;
+  try {
+    await sleep(options.firstTokenMs, signal);
+    for (const message of messages) {
+      await sleep(generationMs(message, options.tokensPerSecond), signal);
+      yield {message, sentAt: Date.now() - start} satisfies AgentEvent;
+      sent++;
+    }
+  } finally {
+    // Runs when the stream ends, and also when the browser goes away mid-stream.
+    if (sent < messages.length) {
+      console.log(`[agent] ${id}: stopped after ${sent} of ${messages.length} messages`);
+    }
   }
 }
 

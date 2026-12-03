@@ -7,7 +7,7 @@ import {
   skeletonFallbacks,
   type SolidCatalogComponent,
 } from 'a2ui-solid';
-import {listExamples, runAgent, type AgentEvent} from './agent';
+import {listExamples, runAgent, type AgentEvent, type AgentOrder} from './agent';
 import './styles.css';
 
 injectBasicCatalogStyles();
@@ -31,6 +31,7 @@ const kindOf = (message: Record<string, unknown>) => {
 export default function App() {
   const [examples, setExamples] = createSignal<string[]>([]);
   const [selected, setSelected] = createSignal('user-profile');
+  const [order, setOrder] = createSignal<AgentOrder>('components');
   const [running, setRunning] = createSignal(false);
   const [arrivals, setArrivals] = createSignal<readonly Arrival[]>([], {ownedWrite: true});
   const [error, setError] = createSignal<string | null>(null, {ownedWrite: true});
@@ -56,7 +57,11 @@ export default function App() {
     };
     const started = performance.now();
     try {
-      const events = await runAgent(selected(), {tokensPerSecond: 100, firstTokenMs: 900});
+      const events = await runAgent(selected(), {
+        order: order(),
+        tokensPerSecond: 100,
+        firstTokenMs: 900,
+      });
       let index = 0;
       for await (const event of events as AsyncIterable<AgentEvent>) {
         if (cancelled) break;
@@ -84,6 +89,16 @@ export default function App() {
           Example
           <select value={selected()} onChange={event => setSelected(event.currentTarget.value)}>
             <For each={examples()}>{id => <option value={id}>{id}</option>}</For>
+          </select>
+        </label>
+        <label>
+          Order
+          <select
+            value={order()}
+            onChange={event => setOrder(event.currentTarget.value as AgentOrder)}
+          >
+            <option value="components">Components one by one, then data</option>
+            <option value="shell">Whole shell, then data</option>
           </select>
         </label>
         <button onClick={() => void run()} disabled={running()}>
