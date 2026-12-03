@@ -20,7 +20,11 @@ import solid from '@solidjs/vite-plugin';
 import {defineConfig, lazyPlugins} from 'vite-plus';
 
 export default defineConfig({
-  plugins: lazyPlugins(() => [solid()]),
+  plugins: lazyPlugins(() => [
+    // Start mode with client rendering: the app renders in the browser, and the
+    // plugin serves the page shell and the agent's server function (./src/agent.ts).
+    solid({start: {app: './src/root.tsx'}, serverFunctions: true}),
+  ]),
   server: {
     // The examples live in upstream/catalogs/, copied from the A2UI repository.
     fs: {allow: ['..']},

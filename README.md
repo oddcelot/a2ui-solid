@@ -7,7 +7,7 @@ The package is in [`packages/a2ui-solid`](packages/a2ui-solid). Its README cover
 ## Repository layout
 
 1. `packages/a2ui-solid/`: the renderer, published to npm as `a2ui-solid`.
-2. `explorer/`: a gallery of the A2UI basic catalog examples rendered with `a2ui-solid`.
+2. `explorer/`: the playground, a gallery of the A2UI basic catalog examples rendered with `a2ui-solid`. It streams an example's messages either with timers in the browser, or from a mock agent on the server through a Solid 2 server function (`explorer/src/agent.ts`). It uses `@solidjs/vite-plugin`'s start mode: the app renders in the browser, and the plugin serves the page and the server function.
 3. `upstream/`: conformance suites and catalog files copied from the A2UI repository, used by the tests and the explorer. See [`upstream/README.md`](upstream/README.md).
 
 ## Development
@@ -32,7 +32,7 @@ Lint and format settings live in the root `vite.config.ts`.
 
 Remove each part once a `web_core` release includes it.
 
-The explorer is deployed at https://a2ui-solid-playground.oddcelot.workers.dev. To redeploy it, run `pnpm build`, then `wrangler deploy` in `explorer/` (see `explorer/wrangler.jsonc`).
+The playground is deployed at https://a2ui-solid-playground.oddcelot.workers.dev. That deployment serves static files only and predates the server source. Deploying the current playground needs a Worker that also runs the server function; that is not set up yet. Locally, `pnpm dev` runs both, and `pnpm build` writes the static client to `explorer/dist/client` and the server to `explorer/dist/server`.
 
 ## License
 

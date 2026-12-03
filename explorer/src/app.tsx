@@ -26,16 +26,16 @@ import styles from './app.module.css';
 import {Sidebar} from './sidebar';
 import {CodeEditor, CodeView, cx, Icon, Switch} from './ui';
 import {demoCatalog, demoCatalogV09} from './demo-catalog';
-import {
-  EXAMPLES,
-  type Example,
-  findExample,
-  readLocation,
-  shellFirstMessages,
-  type SpecVersion,
-  streamedMessages,
-} from './examples';
+import {EXAMPLES, type Example, findExample, readLocation, type SpecVersion} from './examples';
+import {streamFromAgent} from './agent';
 import {handleMcpToolAction, observeMcpApps} from './mcp';
+import {
+  messageDelay,
+  orderMessages,
+  type StreamMode,
+  type StreamOrder,
+  type StreamSource,
+} from './streaming';
 
 type Message = Record<string, unknown>;
 
@@ -50,15 +50,13 @@ interface LogEntry {
   readonly error: boolean;
 }
 
-/** How an example's messages are sent: all at once, at a fixed pace, or timed like a model's output. */
-type StreamMode = 'off' | 'steady' | 'realistic';
 const STREAM_MODES: readonly {
   readonly id: StreamMode;
   readonly label: string;
   readonly title: string;
 }[] = [
   {id: 'off', label: 'Off', title: 'Send all messages at once'},
-  {id: 'steady', label: 'Steady', title: 'Send one component every 350 ms'},
+  {id: 'steady', label: 'Steady', title: 'Send one message every 350 ms'},
   {
     id: 'realistic',
     label: 'Realistic',
@@ -67,8 +65,6 @@ const STREAM_MODES: readonly {
   },
 ];
 
-/** What arrives first when streaming: components one by one with their data, or the whole shell. */
-type StreamOrder = 'shell' | 'shuffled' | 'build';
 const STREAM_ORDERS: readonly {
   readonly id: StreamOrder;
   readonly label: string;
@@ -77,46 +73,43 @@ const STREAM_ORDERS: readonly {
   {
     id: 'shell',
     label: 'Shell first',
-    title: 'Send all components in one message, then the data one field at a time',
+    title: 'All components in one message, then the data one field at a time',
+  },
+  {
+    id: 'components',
+    label: 'Components one by one',
+    title: 'The components one message each, then the data one field at a time',
   },
   {
     id: 'shuffled',
-    label: 'Shuffled',
+    label: 'Shuffled data',
     title:
       'Shell first, with the data fields in a random order, to show that order does not matter',
   },
   {
     id: 'build',
     label: 'Build up',
-    title: 'Send the data first, then the components one by one',
+    title: 'The data first, then the components one message each',
   },
 ];
 
-const STREAM_DELAY_MS = 350;
-// Realistic mode: a model's time to its first token, then its output speed.
-const FIRST_TOKEN_DELAY_MS = 900;
-const TOKENS_PER_SECOND = 100;
-const CHARS_PER_TOKEN = 4;
+const STREAM_SOURCES: readonly {
+  readonly id: StreamSource;
+  readonly label: string;
+  readonly title: string;
+}[] = [
+  {
+    id: 'browser',
+    label: 'Browser',
+    title: 'Play the messages with timers in the browser; you can also step through them',
+  },
+  {
+    id: 'server',
+    label: 'Server',
+    title: 'Stream the messages from the mock agent on the server, through a Solid server function',
+  },
+];
 
-/**
- * The part of a message a model writes for it. Stream mode wraps each component
- * in its own `updateComponents` message; a model writes that wrapper once, so
- * only the components count.
- */
-function generatedText(message: Message): string {
-  const update = message['updateComponents'];
-  if (update && typeof update === 'object' && 'components' in update) {
-    return JSON.stringify(update.components);
-  }
-  return JSON.stringify(message);
-}
-
-/** The time a model takes to write `message`, with some variation, as real output is uneven. */
-function generationTime(message: Message): number {
-  const tokens = generatedText(message).length / CHARS_PER_TOKEN;
-  const jitter = 0.75 + Math.random() * 0.5;
-  return Math.max(40, (tokens / TOKENS_PER_SECOND) * 1000 * jitter);
-}
 const DEFAULT_PRIMARY_COLOR = '#1177ee';
 
 const CATALOGS = [demoCatalog, basicCatalogV1, demoCatalogV09, mcpCatalog as never];
@@ -173,6 +166,7 @@ interface SessionConfig {
   readonly example: Example;
   readonly messages: readonly Message[];
   readonly stream: StreamMode;
+  readonly source: StreamSource;
   readonly autoplay: boolean;
 }
 
@@ -197,7 +191,7 @@ interface Run {
  * signal after the flush that created the run.
  */
 function createRun(config: SessionConfig): Run {
-  const {messages, stream, autoplay} = config;
+  const {messages, stream, source, autoplay} = config;
   let nextLogId = 0;
   let cursor = 0;
   // Entries logged before the log signal exists, then the signal's setter.
@@ -228,15 +222,16 @@ function createRun(config: SessionConfig): Run {
     processor.dispose();
   });
 
+  const processOne = (message: Message) => {
+    try {
+      processor.processMessages([structuredClone(message)] as never);
+    } catch (error) {
+      addLog('Error', errorText(error), true);
+    }
+  };
   const process = (count: number) => {
     const batch = messages.slice(cursor, cursor + count);
-    for (const message of batch) {
-      try {
-        processor.processMessages([structuredClone(message)] as never);
-      } catch (error) {
-        addLog('Error', errorText(error), true);
-      }
-    }
+    for (const message of batch) processOne(message);
     cursor += batch.length;
   };
   if (autoplay && stream === 'off') process(messages.length);
@@ -256,28 +251,49 @@ function createRun(config: SessionConfig): Run {
 
   const start = () => {
     if (!autoplay || stream === 'off') return undefined;
-    if (stream === 'steady') {
-      const timer = setInterval(() => {
-        if (cursor >= messages.length) return clearInterval(timer);
-        send(1);
-      }, STREAM_DELAY_MS);
-      return () => clearInterval(timer);
-    }
-    // Realistic: each message arrives once the model would have finished writing it.
+    if (source === 'server') return streamFromServer();
+    // Browser: each message after its delay, from the shared pacing.
     let timer: ReturnType<typeof setTimeout>;
-    const scheduleNext = (extraDelay: number) => {
+    const scheduleNext = () => {
       const next = messages[cursor];
       if (!next) return;
       timer = setTimeout(
         () => {
           send(1);
-          scheduleNext(0);
+          scheduleNext();
         },
-        extraDelay + generationTime(next),
+        messageDelay(next, cursor, stream),
       );
     };
-    scheduleNext(FIRST_TOKEN_DELAY_MS);
+    scheduleNext();
     return () => clearTimeout(timer);
+  };
+
+  // Server: the agent streams the messages back; each is processed as it arrives.
+  const streamFromServer = () => {
+    let iterator: AsyncIterator<Message> | undefined;
+    let stopped = false;
+    void (async () => {
+      try {
+        const stream_ = await streamFromAgent([...messages], stream);
+        if (stopped) return;
+        iterator = (stream_ as AsyncIterable<Message>)[Symbol.asyncIterator]();
+        for (;;) {
+          const next = await iterator.next();
+          if (stopped || next.done) break;
+          processOne(next.value);
+          cursor++;
+          setSent(cursor);
+        }
+      } catch (error) {
+        if (!stopped) addLog('Error', `Agent stream failed: ${errorText(error)}`, true);
+      }
+    })();
+    // Stopping closes the stream, which ends the request and stops the agent.
+    return () => {
+      stopped = true;
+      void iterator?.return?.();
+    };
   };
 
   return {
@@ -342,6 +358,7 @@ export function App() {
   const [selectedId, setSelectedId] = createSignal(findExample(initial.version, initial.id).id);
   const [stream, setStream] = createSignal<StreamMode>('off');
   const [order, setOrder] = createSignal<StreamOrder>('shell');
+  const [source, setSource] = createSignal<StreamSource>('browser');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
@@ -377,13 +394,9 @@ export function App() {
     run();
     return {
       example: example(),
-      messages:
-        stream() === 'off'
-          ? coloredMessages()
-          : order() === 'build'
-            ? streamedMessages(coloredMessages())
-            : shellFirstMessages(coloredMessages(), order() === 'shuffled'),
+      messages: stream() === 'off' ? coloredMessages() : orderMessages(coloredMessages(), order()),
       stream: stream(),
+      source: source(),
       autoplay: autoplay(),
     };
   });
@@ -499,7 +512,9 @@ export function App() {
 
   const sent = () => current().sent();
   const total = () => current().messages.length;
-  const canAdvance = () => sent() < total();
+  // Messages can be stepped by hand unless the server is streaming them.
+  const serverStreams = () => stream() !== 'off' && source() === 'server';
+  const canAdvance = () => sent() < total() && !serverStreams();
   const errorCount = () =>
     current()
       .log()
@@ -647,17 +662,35 @@ export function App() {
                 </For>
               </div>
               <Show when={stream() !== 'off'}>
-                <div class={styles.segmented} role="radiogroup" aria-label="Stream order">
+                <select
+                  class={styles.select}
+                  aria-label="Stream order"
+                  title={STREAM_ORDERS.find(item => item.id === order())?.title}
+                  value={order()}
+                  onChange={event => {
+                    setAutoplay(true);
+                    setOrder(event.currentTarget.value as StreamOrder);
+                  }}
+                >
                   <For each={STREAM_ORDERS}>
+                    {item => (
+                      <option value={item.id} title={item.title}>
+                        {item.label}
+                      </option>
+                    )}
+                  </For>
+                </select>
+                <div class={styles.segmented} role="radiogroup" aria-label="Stream source">
+                  <For each={STREAM_SOURCES}>
                     {item => (
                       <button
                         role="radio"
-                        aria-checked={order() === item.id ? 'true' : 'false'}
-                        class={cx(styles.segment, order() === item.id && styles.segmentActive)}
+                        aria-checked={source() === item.id ? 'true' : 'false'}
+                        class={cx(styles.segment, source() === item.id && styles.segmentActive)}
                         title={item.title}
                         onClick={() => {
                           setAutoplay(true);
-                          setOrder(item.id);
+                          setSource(item.id);
                         }}
                       >
                         {item.label}
