@@ -41,6 +41,8 @@ A plain Solid 2 app with nested `<Loading>` parts streams and hydrates correctly
 
 ## What does not work yet
 
+Tracked in [#1](https://github.com/oddcelot/a2ui-solid/issues/1).
+
 - **Six examples still have key misses** in some parts with `order=shuffled-components`: `scaffold-complex-layout` (always the second of two TextFields that become ready at the end of the stream), `calendar-day`, `advanced-form-validator`, `live-invitation-builder`, `task-card` and `step-counter`. The page still ends complete and live, but the browser rebuilds those parts instead of taking over the server's HTML.
 - **Hydration depends on how the server groups parts into chunks.** Resolving every part one microtask later broke hydration in most examples. Treat this as fragile.
 - **Element ids differ.** web_core numbers nodes per process, so ids such as `a2ui-n1635-input` (used by `<label for>`) differ between the server's HTML and the browser's nodes. Hydration keeps the server's ids on elements it takes over.
