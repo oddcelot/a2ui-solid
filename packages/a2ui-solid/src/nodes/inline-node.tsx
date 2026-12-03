@@ -38,12 +38,56 @@ export interface MessageBatch {
 
 /** Inline rendering state shared by a surface's parts. */
 export interface InlineRendering {
+  /**
+   * Whether the surface is streamed: a final part carries the messages that
+   * arrive after the last part is ready. Set on the server and in the
+   * browser alike, so both render the same tree.
+   */
+  readonly streamed?: boolean;
   /** On the server: resolves when no more messages will arrive. */
   readonly settled?: PromiseLike<unknown>;
   /** On the server: every message processed so far, in order. */
   readonly transcript?: () => readonly unknown[];
   /** In the browser: processes the messages of `batch` it has not processed yet. */
   readonly apply: (batch: MessageBatch) => void;
+  /** On the server: counts `wait` as a part still waiting, until it settles. */
+  readonly track?: (wait: Promise<void>) => Promise<void>;
+  /** On the server: resolves once no part is waiting (see {@link partTracker}). */
+  readonly idle?: () => Promise<void>;
+}
+
+/**
+ * Counts the parts still waiting on the server, so the final part can wait
+ * for all of them: the parts that wait for the stream's end resolve together
+ * with it, and must stream before it.
+ */
+export function partTracker(): {
+  readonly track: (wait: Promise<void>) => Promise<void>;
+  /** Resolves once no part has waited for two turns of the event loop. */
+  readonly idle: () => Promise<void>;
+} {
+  let waiting = 0;
+  const turn = () => new Promise(resolve => setTimeout(resolve));
+  return {
+    // Returns `wait` itself: a wrapping promise would resolve each part a
+    // microtask later, which changes how the server groups parts into chunks.
+    track: wait => {
+      waiting++;
+      const done = () => {
+        waiting--;
+      };
+      wait.then(done, done);
+      return wait;
+    },
+    idle: async () => {
+      // Two quiet turns in a row: a part that resolves renders its children,
+      // which register as parts of their own before the next turn.
+      for (let quiet = 0; quiet < 2;) {
+        await turn();
+        quiet = waiting === 0 ? quiet + 1 : 0;
+      }
+    },
+  };
 }
 
 /** Whether a node can render: its component arrived, and its catalog has it. */
@@ -51,10 +95,16 @@ function canRender(node: ComponentNode): boolean {
   return node.state === 'resolved' && !!node.impl && !node.disposed;
 }
 
-/** Whether every prop bound to data has a value. */
+/**
+ * Whether every prop the component binds to data has a value. Only props the
+ * component sets count: web_core also resolves some props it leaves out (an
+ * Image's `description`) to a binding without a value, which never gets one.
+ */
 function hasData(node: ComponentNode, read: Read): boolean {
-  return Object.values(read(node.props)).every(
-    value => !(value instanceof ResolvedBinding) || value.value !== undefined,
+  const authored = node.context?.componentModel.properties ?? {};
+  return Object.entries(read(node.props)).every(
+    ([key, value]) =>
+      !(value instanceof ResolvedBinding) || value.value !== undefined || !(key in authored),
   );
 }
 
@@ -118,10 +168,13 @@ export function partBatch(
   inline: InlineRendering,
   ready: () => Promise<void>,
 ): () => MessageBatch | Promise<MessageBatch> {
-  return () =>
-    isServer
-      ? ready().then(() => ({messages: [...(inline.transcript?.() ?? [])]}))
-      : {messages: []};
+  return () => {
+    if (!isServer) return {messages: []};
+    const wait = ready();
+    return (inline.track?.(wait) ?? wait).then(() => ({
+      messages: [...(inline.transcript?.() ?? [])],
+    }));
+  };
 }
 
 /** What a node renders as, inline. */
@@ -147,6 +200,29 @@ function InlineNodeView(props: {
 }
 
 /**
+ * One streamed part: waits for its messages (see the module comment), applies
+ * them, then renders `children`. Render it inside the part's `<Loading>`: the
+ * async value must be owned by that boundary. Created in the scope around it,
+ * a value still pending while the browser hydrates holds that outer scope's
+ * part, and so every part above it, until it resolves.
+ */
+export function InlinePart(props: {
+  readonly inline: InlineRendering;
+  readonly ready: () => Promise<void>;
+  readonly children: () => Element;
+}): Element {
+  const batch = createMemo(partBatch(props.inline, props.ready));
+  return (
+    <Show when={batch()}>
+      {received => {
+        props.inline.apply(untrack(received));
+        return props.children();
+      }}
+    </Show>
+  );
+}
+
+/**
  * A child position, inline: waits in its own <Loading> (see the module
  * comment), then renders the node now at its position, and follows that
  * position in the browser after hydration.
@@ -164,20 +240,21 @@ export function InlineChildNode(props: {
     parent && !isServer ? fromA2uiSignal(parent.props, {holdWhileHydrating: true}) : undefined;
   const find = (read: Read): ComponentNode =>
     parent ? locate(parent, props.node, read) : props.node;
-  const batch = createMemo(partBatch(inline, () => whenReady(find, inline.settled)));
-  // Subscribes through the mirror, but reads web_core itself: right after a
-  // batch is applied, the mirror has not caught up until the next flush.
-  const current = createMemo(() => {
-    parentProps?.();
-    return find(peekValue);
-  });
   const info = {componentId: props.node.componentId, parentComponentType: props.parentType};
 
   return (
     <Loading fallback={context.fallbacks?.pending?.(info)}>
-      <Show when={batch()}>
-        {received => {
-          inline.apply(untrack(received));
+      <InlinePart inline={inline} ready={() => whenReady(find, inline.settled)}>
+        {() => {
+          // Created after the part's messages are applied, so it starts at the
+          // node the server rendered: a child that arrived after its parent
+          // replaced the placeholder the parent's messages left. Subscribes
+          // through the mirror, but reads web_core itself: right after a batch
+          // is applied, the mirror has not caught up until the next flush.
+          const current = createMemo(() => {
+            parentProps?.();
+            return find(peekValue);
+          });
           return (
             <Show when={current()} keyed>
               {node => (
@@ -190,7 +267,7 @@ export function InlineChildNode(props: {
             </Show>
           );
         }}
-      </Show>
+      </InlinePart>
     </Loading>
   );
 }

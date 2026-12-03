@@ -31,6 +31,28 @@ export const EXAMPLES = new Map(
   ]),
 );
 
+/**
+ * Runs `fn` with `Math.random` replaced by a generator seeded with `seed`
+ * (mulberry32), so a shuffled order can be replayed. Without a seed, as is.
+ */
+function seeded<T>(seed: number | undefined, fn: () => T): T {
+  if (seed === undefined) return fn();
+  const random = Math.random;
+  let state = seed >>> 0;
+  Math.random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try {
+    return fn();
+  } finally {
+    Math.random = random;
+  }
+}
+
 /** A surface being built from a paced message stream. */
 export interface StreamedSurface {
   readonly processor: MessageProcessor<SolidCatalogComponent>;
@@ -52,10 +74,11 @@ export function streamSurface(
   id: string,
   order: StreamOrder,
   pace: Exclude<StreamMode, 'off'>,
+  seed?: number,
 ): StreamedSurface | undefined {
   const example = EXAMPLES.get(id);
   if (!example) return undefined;
-  const messages = orderMessages(example.messages, order);
+  const messages = seeded(seed, () => orderMessages(example.messages, order));
   const processor = new MessageProcessor<SolidCatalogComponent>([basicCatalog]);
   const start = Date.now();
   const timeline: {at: number; kind: string}[] = [];

@@ -24,7 +24,14 @@ import {prepareCatalogs} from '../catalog/prepare-catalogs';
 import {MarkdownComponentContext, useMarkdownRenderer} from '../markdown/context';
 import {registerMarkdownHostRenderer} from '../markdown/hosts';
 import {ChildNode} from '../nodes/child-node';
-import {InlineChildNode, type InlineRendering, partBatch, whenReady} from '../nodes/inline-node';
+import {
+  InlineChildNode,
+  InlinePart,
+  type InlineRendering,
+  partBatch,
+  partTracker,
+  whenReady,
+} from '../nodes/inline-node';
 import {fromA2uiSignal} from '../reactivity/bridge';
 import type {SolidCatalogComponent} from '../types';
 import {type A2uiFallbacks, SurfaceRenderContext} from './context';
@@ -114,7 +121,7 @@ function SurfaceContent(props: {
             <SurfaceRoot surface={surface} resolver={resolver} />
           )}
         </Loading>
-        {inline?.settled ? <FinalBatch inline={inline} /> : null}
+        {inline?.streamed ? <FinalBatch inline={inline} /> : null}
       </Errored>
     </SurfaceRenderContext>
   );
@@ -167,7 +174,15 @@ function InlineRoot(props: {
       {received => {
         props.inline.apply(untrack(received));
         const root = peekValue(rootNode);
-        return root ? <InlineChildNode node={root} /> : null;
+        // An element between the surface's boundary and the root's: without
+        // one, a hydrating browser that meets the root's boundary after its
+        // HTML has streamed in takes that HTML out of the page, and puts it
+        // back only when hydration ends, holding every part below until then.
+        return root ? (
+          <div style={{display: 'contents'}}>
+            <InlineChildNode node={root} />
+          </div>
+        ) : null;
       }}
     </Show>
   );
@@ -179,17 +194,19 @@ function InlineRoot(props: {
  * ends with the server's final state.
  */
 function FinalBatch(props: {readonly inline: InlineRendering}): Element {
-  const batch = createMemo(
-    partBatch(props.inline, () => Promise.resolve(props.inline.settled).then(() => {})),
-  );
+  // Not tracked itself; streams after every other part has.
+  const inline = {...props.inline, track: undefined};
   return (
     <Loading fallback={null}>
-      <Show when={batch()}>
-        {received => {
-          props.inline.apply(untrack(received));
-          return null;
+      <InlinePart
+        inline={inline}
+        ready={async () => {
+          await props.inline.settled;
+          await props.inline.idle?.();
         }}
-      </Show>
+      >
+        {() => null}
+      </InlinePart>
     </Loading>
   );
 }
@@ -223,7 +240,11 @@ export interface A2uiStreamedSurfaceProps {
  */
 export function A2uiStreamedSurface(props: A2uiStreamedSurfaceProps): Element {
   let applied = 0;
+  const parts = isServer ? partTracker() : undefined;
   const inline: InlineRendering = {
+    streamed: true,
+    track: parts?.track,
+    idle: parts?.idle,
     settled: isServer ? props.settled : undefined,
     transcript: isServer ? props.transcript : undefined,
     apply: batch => {
@@ -233,17 +254,18 @@ export function A2uiStreamedSurface(props: A2uiStreamedSurfaceProps): Element {
     },
   };
   // The messages up to the surface's creation: on the server, those processed so far.
-  const opening = createMemo(partBatch(inline, () => Promise.resolve()));
+  // In its own <Loading>, like every part (see InlinePart).
   return (
-    <Show when={opening()}>
-      {received => {
-        inline.apply(untrack(received));
-        const surface = props.processor.model.surfacesMap.values().next().value;
-        return surface ? (
-          <SurfaceContent surface={surface} fallbacks={props.fallbacks} inline={inline} />
-        ) : null;
-      }}
-    </Show>
+    <Loading fallback={null}>
+      <InlinePart inline={inline} ready={() => Promise.resolve()}>
+        {() => {
+          const surface = props.processor.model.surfacesMap.values().next().value;
+          return surface ? (
+            <SurfaceContent surface={surface} fallbacks={props.fallbacks} inline={inline} />
+          ) : null;
+        }}
+      </InlinePart>
+    </Loading>
   );
 }
 

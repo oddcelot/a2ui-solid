@@ -40,7 +40,8 @@ function link(next: Partial<ReturnType<typeof settings>>) {
 function StreamedSurface() {
   if (isServer) {
     const {example, order, pace} = settings();
-    const stream = streamSurface(example, order, pace);
+    const seed = new URL(getRequestEvent()!.request.url).searchParams.get('seed');
+    const stream = streamSurface(example, order, pace, seed === null ? undefined : Number(seed));
     if (!stream) return <p>Unknown example.</p>;
     return (
       <A2uiStreamedSurface
