@@ -32,7 +32,7 @@ Lint and format settings live in the root `vite.config.ts`.
 
 Remove each part once a `web_core` release includes it.
 
-The playground is deployed at https://a2ui-solid-playground.oddcelot.workers.dev. That deployment serves static files only and predates the server source. Deploying the current playground needs a Worker that also runs the server function; that is not set up yet. Locally, `pnpm dev` runs both, and `pnpm build` writes the static client to `explorer/dist/client` and the server to `explorer/dist/server`.
+The playground runs as a Cloudflare Worker: static assets for the page, plus the Worker for the agent's server function (`explorer/wrangler.jsonc`, `explorer/src/worker.ts`). `@cloudflare/vite-plugin` runs the Worker in Cloudflare's runtime in `pnpm dev` and `vp preview` too. To deploy, run `pnpm build`, then `pnpm --filter a2ui-solid-explorer deploy`.
 
 ## License
 

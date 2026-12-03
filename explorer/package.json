@@ -8,7 +8,8 @@
     "dev": "node scripts/copy-sandbox.mjs && vp dev",
     "build": "node scripts/copy-sandbox.mjs && vp build",
     "preview": "vp preview",
-    "clean": "rm -rf dist public/a2ui-sandbox"
+    "clean": "rm -rf dist public/a2ui-sandbox",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@a2ui/catalog-mcp": "^0.2.0",
@@ -21,8 +22,10 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
     "@solidjs/vite-plugin": "^3.0.1",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wrangler": "^4.170.0"
   }
 }

@@ -1,10 +1,14 @@
-// The explorer as a static Cloudflare Worker. Build it first (`pnpm build`),
-// then deploy from this folder with `wrangler deploy`.
+// The playground as a Cloudflare Worker: static assets (the client build) plus
+// the Worker in ./src/worker.ts for the agent's server function.
+// `pnpm build`, then `pnpm deploy` (or `wrangler deploy`) in this folder.
 {
   "name": "a2ui-solid-playground",
   "account_id": "1734cd05a848ccad1f3cdfa0b871f5cd",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-11-23",
+  // Solid's server runtime keeps the request in AsyncLocalStorage.
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./src/worker.ts",
   "assets": {
-    "directory": "./dist",
+    "not_found_handling": "single-page-application",
   },
 }
