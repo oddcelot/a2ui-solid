@@ -647,8 +647,15 @@ export function App() {
           >
             <Icon name={sidebarOpen() ? 'left_panel_close' : 'left_panel_open'} />
           </button>
+          {/* The projects' own marks, each beside its name (the dark-surface variants). */}
           <span class={styles.brand}>
-            A2UI <strong>Solid</strong>
+            <img src="/logos/a2ui-mark-light.svg" width="20" height="20" alt="" />
+            A2UI
+            <span class={styles.brandPlus} aria-hidden="true">
+              +
+            </span>
+            <img src="/logos/solid-icon-flat-dark.svg" width="19" height="18" alt="" />
+            <strong>Solid</strong>
           </span>
           <span class={styles.headerDivider} aria-hidden="true" />
           <div class={styles.currentExample}>

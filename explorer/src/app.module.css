@@ -72,9 +72,22 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
   color: var(--muted);
   white-space: nowrap;
+}
+
+.brand img {
+  flex-shrink: 0;
+  display: block;
+}
+
+.brandPlus {
+  margin: 0 2px;
+  color: var(--faint);
 }
 
 .brand strong {

@@ -6,7 +6,18 @@ export default function Document(props: {readonly children?: JSX.Element}) {
     <html lang="en">
       <head>
         <meta charset="UTF-8" />
-        <link rel="icon" href="data:," />
+        <link
+          rel="icon"
+          type="image/svg+xml"
+          href="/logos/solid-icon-flat-light.svg"
+          media="(prefers-color-scheme: light)"
+        />
+        <link
+          rel="icon"
+          type="image/svg+xml"
+          href="/logos/solid-icon-flat-dark.svg"
+          media="(prefers-color-scheme: dark)"
+        />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
