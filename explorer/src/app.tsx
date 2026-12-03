@@ -89,6 +89,12 @@ const STREAM_ORDERS: readonly {
       'Shell first, with the data fields in a random order, to show that order does not matter',
   },
   {
+    id: 'shuffled-components',
+    label: 'Shuffled components',
+    title:
+      'The components one message each in a random order, children before their parents too, then the data',
+  },
+  {
     id: 'build',
     label: 'Build up',
     title: 'The data first, then the components one message each',
@@ -104,7 +110,7 @@ const ORDER_CHOICES: readonly {
   {
     id: 'compare',
     label: 'Side by side',
-    title: 'All four orders at once, next to each other, at the same pace and from the same source',
+    title: 'Every order at once, next to each other, at the same pace and from the same source',
   },
 ];
 

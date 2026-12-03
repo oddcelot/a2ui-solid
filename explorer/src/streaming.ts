@@ -14,9 +14,11 @@ export type StreamMode = 'off' | 'steady' | 'realistic';
  * - `shell`: all components in one message, then the data one field at a time.
  * - `components`: the components one message each, then the data one field at a time.
  * - `shuffled`: like `shell`, with the data fields in a random order.
+ * - `shuffled-components`: like `components`, with the components in a random
+ *   order, so a child can arrive before the component that holds it.
  * - `build`: the data first, then the components one message each.
  */
-export type StreamOrder = 'shell' | 'components' | 'shuffled' | 'build';
+export type StreamOrder = 'shell' | 'components' | 'shuffled' | 'shuffled-components' | 'build';
 
 /** Where streamed messages come from: timers in the browser, or the agent on the server. */
 export type StreamSource = 'browser' | 'server';
@@ -89,6 +91,14 @@ function dataFields(value: unknown, path: string): [string, unknown][] {
   return [[path || '/', value]];
 }
 
+/** Shuffles `items` in place (Fisher-Yates). */
+function shuffle<T>(items: T[]): void {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j]!, items[i]!];
+  }
+}
+
 /**
  * The surface, then all its components, then the data one field at a time.
  * A data update sent before the components moves to right after them. Later
@@ -97,7 +107,11 @@ function dataFields(value: unknown, path: string): [string, unknown][] {
  */
 function componentsThenData(
   messages: readonly Message[],
-  options: {readonly splitComponents: boolean; readonly shuffleFields: boolean},
+  options: {
+    readonly splitComponents: boolean;
+    readonly shuffleComponents?: boolean;
+    readonly shuffleFields: boolean;
+  },
 ): Message[] {
   const result: Message[] = [];
   const early = new Map<unknown, Message[]>();
@@ -106,12 +120,7 @@ function componentsThenData(
     const update = message['updateDataModel'] as Message;
     const base = typeof update['path'] === 'string' && update['path'] !== '/' ? update['path'] : '';
     const fields = dataFields(update['value'], base);
-    if (options.shuffleFields) {
-      for (let i = fields.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [fields[i], fields[j]] = [fields[j]!, fields[i]!];
-      }
-    }
+    if (options.shuffleFields) shuffle(fields);
     return fields.map(([path, value]) => ({...message, updateDataModel: {...update, path, value}}));
   };
   for (const message of messages) {
@@ -123,7 +132,17 @@ function componentsThenData(
     }
     const create = message['createSurface'] as Message | undefined;
     const hasComponents = 'updateComponents' in message || !!create?.['components'];
-    result.push(...(options.splitComponents ? oneComponentPerMessage([message]) : [message]));
+    if (options.splitComponents) {
+      const split = oneComponentPerMessage([message]);
+      // The surface comes first either way; only its components change places.
+      const [first, ...rest] = split;
+      const lead = 'createSurface' in first! ? [first!] : [];
+      const components = lead.length ? rest : split;
+      if (options.shuffleComponents) shuffle(components);
+      result.push(...lead, ...components);
+    } else {
+      result.push(message);
+    }
     if (hasComponents) {
       hasShell.add(surfaceId);
       for (const waiting of early.get(surfaceId) ?? []) result.push(...splitData(waiting));
@@ -144,6 +163,12 @@ export function orderMessages(messages: readonly Message[], order: StreamOrder):
       return componentsThenData(messages, {splitComponents: true, shuffleFields: false});
     case 'shuffled':
       return componentsThenData(messages, {splitComponents: false, shuffleFields: true});
+    case 'shuffled-components':
+      return componentsThenData(messages, {
+        splitComponents: true,
+        shuffleComponents: true,
+        shuffleFields: false,
+      });
     case 'build':
       return dataFirst(oneComponentPerMessage(messages));
   }
