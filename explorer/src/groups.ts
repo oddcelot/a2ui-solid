@@ -48,7 +48,14 @@ const GROUPS: readonly {readonly name: string; readonly ids: readonly string[]}[
   },
   {
     name: 'Media',
-    ids: ['music-player', 'track-list', 'podcast-episode', 'movie-card', 'sports-player'],
+    ids: [
+      'image-gallery',
+      'music-player',
+      'track-list',
+      'podcast-episode',
+      'movie-card',
+      'sports-player',
+    ],
   },
   {
     name: 'Data and dashboards',

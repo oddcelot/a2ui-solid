@@ -16,7 +16,7 @@
  * Modified for a2ui-solid.
  */
 
-import {solidDemo} from './demo-catalog';
+import {galleryDemo, solidDemo} from './demo-catalog';
 
 /** A protocol version the explorer lists examples for. */
 export type SpecVersion = 'v0.9' | 'v1.0';
@@ -143,6 +143,7 @@ export const EXAMPLES: Readonly<Record<SpecVersion, readonly Example[]>> = {
   'v0.9': toExamples(v09Files),
   'v1.0': [
     {...solidDemo, id: 'solid-components', filename: 'demo-catalog.tsx'},
+    {...galleryDemo, id: 'image-gallery', filename: 'demo-catalog.tsx'},
     ...toExamples(v1Files, mcpFiles),
   ],
 };

@@ -412,6 +412,8 @@ export function App() {
   const [order, setOrder] = createSignal<OrderChoice>('shell');
   const [source, setSource] = createSignal<StreamSource>('browser');
   const [showFallbacks, setShowFallbacks] = createSignal(true);
+  // Components fade in as they arrive (the @starting-style rules in styles.css).
+  const [arrivals, setArrivals] = createStored('playground.arrivals', true, parseFlag);
   const [renderer, setRenderer] = createStored<BasicRenderer>(
     'playground.renderer',
     'solid',
@@ -820,6 +822,14 @@ export function App() {
               />
             </div>
             <div class={styles.menuRow}>
+              <Switch
+                label="Arrivals"
+                title="Fade components in as their messages arrive"
+                checked={arrivals()}
+                onChange={setArrivals}
+              />
+            </div>
+            <div class={styles.menuRow}>
               <span class={styles.menuRowLabel}>Primary color</span>
               {/* Before v1.0 a surface takes its primary color from its theme; v1.0 uses the catalog's. */}
               <Show
@@ -908,7 +918,7 @@ export function App() {
                 {entry => {
                   const playing = entry.run;
                   return (
-                    <div class={styles.surfaces}>
+                    <div class={styles.surfaces} data-arrivals={arrivals() ? '' : undefined}>
                       <Show when={comparing()}>
                         <div class={styles.runHeader}>
                           <span class={styles.runLabel}>{orderLabel(entry.order)}</span>

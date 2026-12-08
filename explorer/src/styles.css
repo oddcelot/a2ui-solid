@@ -124,6 +124,136 @@ body {
   cursor: not-allowed;
 }
 
+/* The image gallery. Its own width picks the column count (the @container rule). */
+.demo-gallery {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+
+.demo-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+
+.demo-gallery__item {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.demo-gallery__item[data-featured] {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.demo-gallery__item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Hidden until loaded, then faded in (data-loaded is set by onLoad). */
+  opacity: 0;
+  transition:
+    opacity 400ms var(--arrive-ease),
+    scale 500ms var(--arrive-ease);
+}
+
+.demo-gallery__item img[data-loaded] {
+  opacity: 1;
+}
+
+.demo-gallery__item:hover img {
+  scale: 1.03;
+}
+
+.demo-gallery__caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 24px 10px 8px;
+  overflow: hidden;
+  background: linear-gradient(to top, rgba(2, 6, 23, 0.8), transparent);
+  color: rgba(248, 250, 252, 0.92);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@container (width < 360px) {
+  .demo-gallery__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .demo-gallery__item[data-featured] {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+/*
+ * Arrivals: a component's element fades in, un-blurs and rises a little when
+ * it is added to the surface, as streamed messages create it. Transitions from
+ * @starting-style, on the basic catalog's component roots (and the demo
+ * components); the playground sets data-arrivals on the surfaces when the View
+ * menu's Arrivals switch is on. The ChoicePicker's chips keep their own
+ * transition, so they are left out.
+ */
+:root {
+  --arrive-dur: 420ms;
+  --arrive-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --arrive-rise: 6px;
+  --arrive-blur: 2px;
+}
+
+[data-arrivals]
+  :is(
+    .a2ui-card,
+    .a2ui-text,
+    .a2ui-image,
+    .a2ui-icon,
+    .a2ui-button,
+    .a2ui-divider,
+    .a2ui-tabs,
+    .a2ui-video-container,
+    .a2ui-audio,
+    .a2ui-slider-container,
+    .a2ui-checkbox-container,
+    .a2ui-date-time-container,
+    .a2ui-choice-picker,
+    .demo-preview,
+    .demo-rating,
+    .demo-gallery__item
+  ) {
+  transition:
+    opacity var(--arrive-dur) var(--arrive-ease),
+    translate var(--arrive-dur) var(--arrive-ease),
+    filter var(--arrive-dur) var(--arrive-ease);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 var(--arrive-rise);
+    filter: blur(var(--arrive-blur));
+  }
+}
+
+/* Gallery images arrive one after another. */
+[data-arrivals] .demo-gallery__item {
+  transition-delay: calc(var(--index, 0) * 40ms);
+}
+
+/* Reduced motion: the playground turns transitions off (app.module.css). */
+@media (prefers-reduced-motion: reduce) {
+  .demo-gallery__item:hover img {
+    scale: none;
+  }
+}
+
 /* Custom components of the v0.9 Native Grid example, as in the React explorer's custom-grid.css. */
 .custom-grid {
   display: flex;

@@ -1,4 +1,4 @@
-import {For, isPending, Loading} from 'solid-js';
+import {createSignal, For, isPending, Loading} from 'solid-js';
 import {z} from 'zod';
 import {renderMarkdown} from '@a2ui/markdown-it';
 import {
@@ -106,10 +106,69 @@ const SolidLinkButton = createComponentImplementation(
   },
 );
 
+const galleryImage = z.object({url: z.string(), caption: z.string().optional()});
+
+/**
+ * A grid of captioned images, after the ImageGallery of CopilotKit's A2UI
+ * playground (MIT). With more than three images the first one is featured at
+ * double size when that fills the grid evenly.
+ */
+const ImageGallery = createComponentImplementation(
+  {
+    name: 'ImageGallery',
+    schema: z.object({
+      images: z.union([CommonSchemas.DataBinding, z.array(galleryImage)]),
+      columns: CommonSchemas.DynamicNumber.optional(),
+    }),
+  },
+  ({props}) => {
+    const images = () => (Array.isArray(props.images) ? (props.images as GalleryImage[]) : []);
+    const columns = () => Math.min(4, Math.max(2, Math.round(Number(props.columns) || 3)));
+    // A 2x2 first image takes three extra cells; feature it when the last row is then full.
+    const featured = () => images().length > 3 && (images().length + 3) % columns() === 0;
+    return (
+      <div class="demo-gallery">
+        <div class="demo-gallery__grid" style={{'--columns': String(columns())}}>
+          <For each={images()}>
+            {(image, index) => {
+              const [loaded, setLoaded] = createSignal(false);
+              return (
+                <figure
+                  class="demo-gallery__item"
+                  style={{'--index': String(index())}}
+                  data-featured={index() === 0 && featured() ? '' : undefined}
+                >
+                  <img
+                    src={image.url}
+                    alt={image.caption ?? ''}
+                    loading="lazy"
+                    data-loaded={loaded() ? '' : undefined}
+                    onLoad={() => setLoaded(true)}
+                  />
+                  {image.caption ? (
+                    <figcaption class="demo-gallery__caption">{image.caption}</figcaption>
+                  ) : null}
+                </figure>
+              );
+            }}
+          </For>
+        </div>
+      </div>
+    );
+  },
+);
+type GalleryImage = z.infer<typeof galleryImage>;
+
 const demoCatalog = new Catalog<SolidCatalogComponent>(
   DEMO_CATALOG_ID,
   '1.0',
-  [...basicCatalog.components.values(), MarkdownPreview, SolidRating, SolidLinkButton],
+  [
+    ...basicCatalog.components.values(),
+    MarkdownPreview,
+    SolidRating,
+    SolidLinkButton,
+    ImageGallery,
+  ],
   [...basicCatalog.functions.values()],
 );
 
@@ -198,6 +257,46 @@ export const solidDemo = {
             action: {functionCall: {'@call': 'openUrl', args: {url: 'https://a2ui.org/'}}},
           },
           {id: 'lit_link_text', component: 'Text', text: 'Open a2ui.org (basic catalog)'},
+        ],
+      },
+    },
+  ],
+};
+
+const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}?w=480&h=480&fit=crop`;
+
+/** The image gallery, with its images bound to the data model. */
+export const galleryDemo = {
+  title: 'Image Gallery',
+  description:
+    'A custom Solid component in the demo catalog: a grid of captioned images read from the data model. The first image is featured when that fills the grid. Images fade in once loaded; the cards and texts arrive with @starting-style transitions.',
+  messages: [
+    {
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'gallery',
+        catalogId: DEMO_CATALOG_ID,
+        dataModel: {
+          photos: [
+            {url: unsplash('1470225620780-dba8ba36b745'), caption: 'Festival night'},
+            {url: unsplash('1493225457124-a3eb161ffa5f'), caption: 'Soundcheck'},
+            {url: unsplash('1511379938547-c1f69419868d'), caption: 'Studio'},
+            {url: unsplash('1507838153414-b4b713384a76'), caption: 'Sheet music'},
+            {url: unsplash('1511795409834-ef04bbd61622'), caption: 'The venue'},
+            {url: unsplash('1517248135467-4c7edcad34c4'), caption: 'After the show'},
+          ],
+        },
+        components: [
+          {id: 'root', component: 'Card', child: 'column'},
+          {id: 'column', component: 'Column', children: ['title', 'intro', 'gallery']},
+          {id: 'title', component: 'Text', text: '## Tour photos'},
+          {
+            id: 'intro',
+            component: 'Text',
+            text: 'Six images, bound to /photos.',
+            variant: 'caption',
+          },
+          {id: 'gallery', component: 'ImageGallery', images: {'@path': '/photos'}, columns: 3},
         ],
       },
     },
