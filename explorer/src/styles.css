@@ -228,7 +228,12 @@ body {
     .a2ui-choice-picker,
     .demo-preview,
     .demo-rating,
-    .demo-gallery__item
+    .demo-gallery__item,
+    .ds-button,
+    .ds-field,
+    .ds-stack,
+    .ds-slider,
+    .ds-tabs
   ) {
   transition:
     opacity var(--arrive-dur) var(--arrive-ease),

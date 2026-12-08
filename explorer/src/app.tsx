@@ -138,13 +138,18 @@ const BASIC_RENDERERS: readonly {
 }[] = [
   {
     id: 'solid',
-    label: 'Solid',
+    label: 'Basic catalog',
     title: "a2ui-solid's Solid components for every basic component",
   },
   {
     id: 'lit',
-    label: 'Lit',
+    label: 'Basic catalog (Lit)',
     title: "web_core's Lit elements for every basic component, as in the other renderers",
+  },
+  {
+    id: 'shadcn',
+    label: 'shadcn/ui style',
+    title: "The same catalog drawn with Kobalte's accessible parts in shadcn/ui's neutral look",
   },
 ];
 
@@ -417,7 +422,7 @@ export function App() {
   const [renderer, setRenderer] = createStored<BasicRenderer>(
     'playground.renderer',
     'solid',
-    text => (text === 'solid' || text === 'lit' ? text : undefined),
+    text => (BASIC_RENDERERS.some(item => item.id === text) ? (text as BasicRenderer) : undefined),
   );
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
@@ -796,16 +801,16 @@ export function App() {
             />
           </Menu>
 
-          {/* How the preview looks. */}
+          {/* What draws the basic catalog: the same A2UI, a different design system. */}
           <Menu
-            id="view-menu"
-            icon="tune"
-            label="View"
-            summary={renderer() === 'lit' ? 'Lit components' : undefined}
+            id="design-menu"
+            icon="palette"
+            label="Design"
+            summary={BASIC_RENDERERS.find(item => item.id === renderer())?.label}
           >
             <OptionGroup
-              legend="Basic components"
-              name="basic-renderer"
+              legend="Design system"
+              name="design-system"
               options={BASIC_RENDERERS}
               value={renderer()}
               onChange={id => {
@@ -813,6 +818,10 @@ export function App() {
                 setRenderer(id);
               }}
             />
+          </Menu>
+
+          {/* How the preview looks. */}
+          <Menu id="view-menu" icon="tune" label="View">
             <div class={styles.menuRow}>
               <Switch
                 label="Skeletons"
@@ -918,7 +927,10 @@ export function App() {
                 {entry => {
                   const playing = entry.run;
                   return (
-                    <div class={styles.surfaces} data-arrivals={arrivals() ? '' : undefined}>
+                    <div
+                      class={cx(styles.surfaces, `ds-${renderer()}`)}
+                      data-arrivals={arrivals() ? '' : undefined}
+                    >
                       <Show when={comparing()}>
                         <div class={styles.runHeader}>
                           <span class={styles.runLabel}>{orderLabel(entry.order)}</span>

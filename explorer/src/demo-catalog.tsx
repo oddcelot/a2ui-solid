@@ -14,6 +14,7 @@ import {BASIC_FUNCTIONS, basicCatalog as basicCatalogV09} from '@a2ui/web_core/v
 import {CommonSchemas} from '@a2ui/web_core/v1_0';
 import {customGridComponent} from './custom-grid';
 import {customSliderComponent} from './custom-slider';
+import {withShadcnComponents} from './design-systems/shadcn';
 
 export const DEMO_CATALOG_ID = 'https://a2ui.org/explorer/solid/demo_catalog.json';
 
@@ -188,8 +189,11 @@ const demoCatalogV09 = new Catalog<SolidCatalogComponent>(
   basicCatalogV09.themeSchema,
 );
 
-/** Which implementation renders the basic catalog's components. */
-export type BasicRenderer = 'solid' | 'lit';
+/**
+ * Which design system draws the basic catalog's components: a2ui-solid's
+ * Solid components, web_core's Lit elements, or the shadcn-style Kobalte ones.
+ */
+export type BasicRenderer = 'solid' | 'lit' | 'shadcn';
 
 /** The playground's catalogs with web_core's Lit basic components. */
 const LIT_CATALOGS = [
@@ -205,6 +209,7 @@ const LIT_CATALOGS = [
 export const CATALOGS: Record<BasicRenderer, readonly Catalog<SolidCatalogComponent>[]> = {
   lit: LIT_CATALOGS,
   solid: LIT_CATALOGS.map(catalog => withSolidBasicComponents(catalog)),
+  shadcn: LIT_CATALOGS.map(catalog => withShadcnComponents(withSolidBasicComponents(catalog))),
 };
 
 /** The Solid demo, as agent messages. */
