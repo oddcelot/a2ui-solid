@@ -40,7 +40,16 @@ jobs:
       - name: Pack
         working-directory: packages/a2ui-solid
         run: pnpm pack --pack-destination "$RUNNER_TEMP"
+      # A version published by hand (0.1.0, before trusted publishing was set
+      # up) only gets its GitHub release.
+      - name: Check whether npm has the version
+        run: |
+          if npm view "a2ui-solid@$VERSION" version >/dev/null 2>&1; then
+            echo "a2ui-solid@$VERSION is already on npm; skipping the publish."
+            echo "PUBLISHED=true" >> "$GITHUB_ENV"
+          fi
       - name: Stage on npm
+        if: env.PUBLISHED != 'true'
         run: npm stage publish "$RUNNER_TEMP/a2ui-solid-$VERSION.tgz"
       - name: GitHub release
         env:
