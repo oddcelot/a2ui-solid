@@ -44,8 +44,5 @@ A plain Solid 2 app with nested `<Loading>` parts streams and hydrates correctly
 ## What does not work yet
 
 - **Hydration has depended on timing details.** Resolving every part one microtask later once broke hydration in most examples. Fixes 7 and 8 removed the causes found so far, but run the sweep over all examples after changes to inline rendering.
-- **Element ids differ.** web_core numbers nodes per process, so ids such as `a2ui-n1635-input` (used by `<label for>`) differ between the server's HTML and the browser's nodes. Hydration keeps the server's ids on elements it takes over.
-- **Template lists** whose data arrives after the List itself render empty on the server; the browser fills them in after hydration.
-- **Markdown in Text** renders as plain text on the server.
-- **Lit components** of other catalogs render as empty tags on the server.
-- **The skeleton** is created by script in the browser rather than taken over from the server's markup, so the browser replaces each server skeleton while hydrating.
+- **Lit components** of other catalogs render on the server as empty elements, and fill in once the browser hydrates them. web_core's Lit elements render into their light DOM and bind to their data when connected, and Lit's server rendering supports neither. Try it with `catalog=lit`, which renders every component with web_core's Lit elements.
+- **Markdown needs a renderer that runs on the server.** `@a2ui/markdown-it` sanitizes with DOMPurify, which needs a DOM. This example uses markdown-it with raw HTML turned off, which escapes HTML and needs no sanitizer.

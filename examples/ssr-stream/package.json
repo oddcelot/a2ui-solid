@@ -15,12 +15,14 @@
     "@lit-labs/ssr-dom-shim": "^1.6.0",
     "@solidjs/web": "^2.0.4",
     "a2ui-solid": "workspace:*",
+    "markdown-it": "^14.3.3",
     "solid-js": "^2.0.4",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.70.2",
     "@solidjs/vite-plugin": "^3.0.1",
+    "@types/markdown-it": "^14.2.0",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "wrangler": "^4.170.0"

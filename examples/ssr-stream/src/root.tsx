@@ -1,7 +1,14 @@
 import {For} from 'solid-js';
 import {getRequestEvent, isServer} from '@solidjs/web';
-import {MessageProcessor} from '@a2ui/web_core';
-import {A2uiSkeleton, A2uiStreamedSurface, type SolidCatalogComponent} from 'a2ui-solid';
+import {type Catalog, MessageProcessor} from '@a2ui/web_core';
+import {basicCatalog as litBasicCatalog} from '@a2ui/web_core/catalogs/basic/v1';
+import {
+  A2uiSkeleton,
+  A2uiStreamedSurface,
+  MarkdownContext,
+  type SolidCatalogComponent,
+} from 'a2ui-solid';
+import markdownit from 'markdown-it';
 import {basicCatalog} from 'a2ui-solid/catalogs/basic/v1';
 import type {StreamMode, StreamOrder} from '../../../explorer/src/streaming';
 import {EXAMPLES, streamSurface} from './stream';
@@ -15,6 +22,11 @@ const ORDERS: readonly {readonly id: StreamOrder; readonly label: string}[] = [
   {id: 'build', label: 'Build up'},
 ];
 
+// Raw HTML in the Markdown is escaped, so the output needs no sanitizer, which
+// would need a DOM on the server (`@a2ui/markdown-it` uses DOMPurify).
+const markdown = markdownit({html: false});
+const renderMarkdown = async (text: string) => markdown.render(text);
+
 const PACES: readonly Exclude<StreamMode, 'off'>[] = ['realistic', 'steady'];
 
 /** The page's settings, from the URL: the same on the server and in the browser. */
@@ -23,7 +35,9 @@ function settings() {
   const example = url.searchParams.get('example') ?? 'user-profile';
   const order = (url.searchParams.get('order') ?? 'shuffled-components') as StreamOrder;
   const pace = url.searchParams.get('pace') === 'steady' ? 'steady' : 'realistic';
-  return {example: EXAMPLES.has(example) ? example : 'user-profile', order, pace} as const;
+  // `catalog=lit` renders every component with web_core's Lit elements.
+  const catalog = url.searchParams.get('catalog') === 'lit' ? 'lit' : 'solid';
+  return {example: EXAMPLES.has(example) ? example : 'user-profile', order, pace, catalog} as const;
 }
 
 function link(next: Partial<ReturnType<typeof settings>>) {
@@ -38,10 +52,19 @@ function link(next: Partial<ReturnType<typeof settings>>) {
  * own processor, and is live from then on.
  */
 function StreamedSurface() {
+  const catalog = (
+    settings().catalog === 'lit' ? litBasicCatalog : basicCatalog
+  ) as Catalog<SolidCatalogComponent>;
   if (isServer) {
     const {example, order, pace} = settings();
     const seed = new URL(getRequestEvent()!.request.url).searchParams.get('seed');
-    const stream = streamSurface(example, order, pace, seed === null ? undefined : Number(seed));
+    const stream = streamSurface(
+      example,
+      order,
+      pace,
+      seed === null ? undefined : Number(seed),
+      catalog,
+    );
     if (!stream) return <p>Unknown example.</p>;
     return (
       <A2uiStreamedSurface
@@ -52,7 +75,7 @@ function StreamedSurface() {
       />
     );
   }
-  const processor = new MessageProcessor<SolidCatalogComponent>([basicCatalog], action =>
+  const processor = new MessageProcessor<SolidCatalogComponent>([catalog], action =>
     console.info('[a2ui] action', action.name, action),
   );
   (window as {a2uiProcessor?: unknown}).a2uiProcessor = processor;
@@ -110,7 +133,9 @@ export default function App() {
         </nav>
       </header>
       <section class="surface">
-        <StreamedSurface />
+        <MarkdownContext value={renderMarkdown}>
+          <StreamedSurface />
+        </MarkdownContext>
       </section>
     </main>
   );

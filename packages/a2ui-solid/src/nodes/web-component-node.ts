@@ -22,6 +22,7 @@ import {
   type Element,
   getOwner,
   onCleanup,
+  type Owner,
   useContext,
 } from 'solid-js';
 import type {ComponentNode} from '@a2ui/web_core';
@@ -51,28 +52,11 @@ export function WebComponentNode(props: {readonly node: ComponentNode}): Element
   const owner = getOwner();
   const surfaceContext = useContext(SurfaceRenderContext);
 
-  const tagName = createMemo(() => {
-    const implementation = props.node.impl;
-    if (!isWebComponentImplementation(implementation)) {
-      throw new Error(
-        `A2UI catalog entry '${props.node.type}' has no element. A2uiSurface prepares the ` +
-          `surface's default and available catalogs; this entry came from another catalog.`,
-      );
-    }
-    registerUniversalElement(implementation);
-    return implementation.tagName;
-  });
+  const tagName = createMemo(() => webComponentTag(props.node));
 
   const element = createMemo(() => {
     const created = document.createElement(tagName()) as NodeElement;
-    if (owner) {
-      created[SOLID_PARENT_OWNER] = owner;
-      onCleanup(provideSolidOwner(created, owner));
-      // Children that Lit elements in here cannot render get the surface's fallbacks.
-      if (surfaceContext) {
-        onCleanup(provideFallbacks(created, () => surfaceContext.fallbacks, owner));
-      }
-    }
+    onCleanup(connectWebComponent(created, owner, surfaceContext));
     return created;
   });
 
@@ -84,4 +68,40 @@ export function WebComponentNode(props: {readonly node: ComponentNode}): Element
   );
 
   return element as unknown as Element;
+}
+
+/** The element tag of a node's catalog entry, defined on first use. */
+export function webComponentTag(node: ComponentNode): string {
+  const implementation = node.impl;
+  if (!isWebComponentImplementation(implementation)) {
+    throw new Error(
+      `A2UI catalog entry '${node.type}' has no element. A2uiSurface prepares the ` +
+        `surface's default and available catalogs; this entry came from another catalog.`,
+    );
+  }
+  registerUniversalElement(implementation);
+  return implementation.tagName;
+}
+
+/**
+ * Lets a node's element answer requests from below (see {@link WebComponentNode}).
+ * Returns the function that stops it.
+ */
+export function connectWebComponent(
+  element: HTMLElement,
+  owner: Owner | null,
+  surfaceContext: SurfaceRenderContext | null,
+): () => void {
+  if (!owner) return () => {};
+  const created = element as NodeElement;
+  created[SOLID_PARENT_OWNER] = owner;
+  const stopOwner = provideSolidOwner(created, owner);
+  // Children that Lit elements in here cannot render get the surface's fallbacks.
+  const stopFallbacks = surfaceContext
+    ? provideFallbacks(created, () => surfaceContext.fallbacks, owner)
+    : undefined;
+  return () => {
+    stopOwner();
+    stopFallbacks?.();
+  };
 }

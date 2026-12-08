@@ -1,4 +1,13 @@
-import {createMemo, type Element, Loading, Show, untrack, useContext} from 'solid-js';
+import {
+  createMemo,
+  type Element,
+  getOwner,
+  Loading,
+  onCleanup,
+  Show,
+  untrack,
+  useContext,
+} from 'solid-js';
 import {Dynamic, isServer} from '@solidjs/web';
 import {
   type ComponentNode,
@@ -13,6 +22,7 @@ import {isWebComponentImplementation} from '@a2ui/web_core/universal';
 import {fromA2uiSignal} from '../reactivity/bridge';
 import {type A2uiFallbacks, SurfaceRenderContext} from '../surface/context';
 import {isSolidImplementation, NodeContent} from './node-content';
+import {connectWebComponent, webComponentTag} from './web-component-node';
 
 // Inline rendering: every node renders in the surface's own Solid tree, its
 // host element written as markup, instead of as a custom element that renders
@@ -99,13 +109,32 @@ function canRender(node: ComponentNode): boolean {
  * Whether every prop the component binds to data has a value. Only props the
  * component sets count: web_core also resolves some props it leaves out (an
  * Image's `description`) to a binding without a value, which never gets one.
+ * A template child list (`{componentId, path}`) counts too: web_core resolves
+ * it to no children while its path has no value.
  */
 function hasData(node: ComponentNode, read: Read): boolean {
   const authored = node.context?.componentModel.properties ?? {};
-  return Object.entries(read(node.props)).every(
-    ([key, value]) =>
-      !(value instanceof ResolvedBinding) || value.value !== undefined || !(key in authored),
-  );
+  const props = read(node.props);
+  for (const [key, value] of Object.entries(props)) {
+    if (!(key in authored)) continue;
+    if (value instanceof ResolvedBinding && value.value === undefined) return false;
+    const path = templatePath(authored[key]);
+    if (path !== undefined && templateData(node, path, read) === undefined) return false;
+  }
+  return true;
+}
+
+/** The data path of a template child list, or `undefined` for any other value. */
+function templatePath(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const {componentId, path} = value as {componentId?: unknown; path?: unknown};
+  return typeof componentId === 'string' && typeof path === 'string' ? path : undefined;
+}
+
+/** The value at a template's data path, read through `read`. */
+function templateData(node: ComponentNode, path: string, read: Read): unknown {
+  const data = node.context?.dataContext;
+  return data ? read(data.dataModel.getSignal(data.resolvePath(path))) : [];
 }
 
 /**
@@ -177,6 +206,33 @@ export function partBatch(
   };
 }
 
+/**
+ * A node whose catalog entry is a custom element (a Lit component), inline.
+ * Its tag is markup, so the browser claims the server's element while
+ * hydrating; the browser then hands it the node, and it renders itself. The
+ * server cannot render it: web_core's Lit elements render into their light DOM
+ * and bind to their data once connected, which Lit's server rendering does not
+ * do. So on the server the element stays empty until the browser hydrates it.
+ */
+function InlineWebComponent(props: {readonly node: ComponentNode}): Element {
+  const node = props.node;
+  if (isServer) {
+    const impl = node.impl;
+    return isWebComponentImplementation(impl) ? <Dynamic component={impl.tagName} /> : null;
+  }
+  const owner = getOwner();
+  const surfaceContext = useContext(SurfaceRenderContext);
+  // Defined before the element is created or claimed, so it is upgraded already.
+  const tagName = webComponentTag(node);
+  let disconnect: (() => void) | undefined;
+  onCleanup(() => disconnect?.());
+  const connect = (element: HTMLElement) => {
+    disconnect = connectWebComponent(element, owner, surfaceContext);
+    (element as HTMLElement & {node?: ComponentNode}).node = node;
+  };
+  return <Dynamic component={tagName} ref={connect} />;
+}
+
 /** What a node renders as, inline. */
 function InlineNodeView(props: {
   readonly node: ComponentNode;
@@ -187,9 +243,7 @@ function InlineNodeView(props: {
   const info = {componentId: node.componentId, parentComponentType: props.parentType};
   if (canRender(node)) {
     if (isSolidImplementation(node.impl)) return <NodeContent node={node} />;
-    // A Lit element renders itself in the browser; inline, its tag is left empty.
-    const impl = node.impl;
-    return isWebComponentImplementation(impl) ? <Dynamic component={impl.tagName} /> : null;
+    return isWebComponentImplementation(node.impl) ? <InlineWebComponent node={node} /> : null;
   }
   if (node.state === 'pending') return props.fallbacks?.pending?.(info) ?? null;
   const error =
