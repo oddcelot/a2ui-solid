@@ -306,6 +306,8 @@ Things to know:
 
 The basic catalog components are styled with CSS custom properties (`--a2ui-*`) from `@a2ui/web_core`, whichever catalog you use. The Solid ones render in hosts named `a2ui-solid-basic-<name>` (for example `a2ui-solid-basic-card`), where web_core's are `a2ui-basic-text`, `a2ui-card` and so on. Their CSS is added to the document, or to the shadow root they render in, once per root. Style your own Solid components with plain CSS, CSS Modules or any approach your build supports.
 
+`Icon` draws its icon from a font by name (`favorite`, `home`), so load one on the page, such as [Material Symbols Outlined](https://fonts.google.com/icons). Without it, the name shows as text. Choose another font with `--a2ui-icon-font-family`.
+
 ## How It Works
 
 This section is for people who change the renderer.
