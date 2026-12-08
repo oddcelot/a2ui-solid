@@ -22,7 +22,11 @@
 
   height: 100vh;
   height: 100dvh;
+  /* The layout below adapts to the app's width (the @container rules at the end). */
+  container: app / inline-size;
   display: grid;
+  /* One column as wide as the app: the header's content must not widen it. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   background: var(--canvas);
   color: var(--text);
@@ -274,6 +278,7 @@
   background: transparent;
   color: var(--text-strong);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -353,7 +358,7 @@
   right: anchor(right);
   position-try-fallbacks: flip-inline;
   margin: 6px 0 0;
-  width: 360px;
+  width: min(360px, calc(100vw - 16px));
   max-height: calc(100dvh - 72px);
   overflow-y: auto;
   padding: 6px;
@@ -584,6 +589,7 @@
 /* Body */
 
 .body {
+  position: relative;
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 0;
@@ -1118,15 +1124,15 @@
   color: var(--muted);
 }
 
-/* Narrower windows: keep every control, drop the secondary labels. */
+/* Narrower: keep every control, drop the secondary labels, then fold the layout. */
 
-@media (max-width: 1360px) {
+@container app (width <= 1360px) {
   .menuButtonSummary {
     max-width: 150px;
   }
 }
 
-@media (max-width: 1280px) {
+@container app (width <= 1280px) {
   .counterLabel,
   .exampleFile,
   .panelHint {
@@ -1134,23 +1140,99 @@
   }
 }
 
-@media (max-width: 1180px) {
+@container app (width <= 1180px) {
   .menuButtonSummary {
     display: none;
   }
 }
 
-@media (max-width: 1080px) {
+@container app (width <= 1080px) {
+  /* The controls move to a second row when they no longer fit beside the title. */
   .header {
     flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .headerStart {
+    min-width: min(100%, 22rem);
   }
 
   .headerControls {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
   }
 
   .body:not(.bodyNoSidebar) {
     grid-template-columns: 216px minmax(0, 1fr);
+  }
+}
+
+@container app (width <= 720px) {
+  /* The logos stand for the names, and the menus show their icons. */
+  .brandName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .menuButtonLabel {
+    display: none;
+  }
+
+  /* The sidebar overlays the preview instead of taking a column (see narrow() in app.tsx). */
+  .body:not(.bodyNoSidebar) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    width: min(300px, 85%);
+    box-shadow: 8px 0 24px -8px rgba(2, 6, 23, 0.7);
+  }
+
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgba(2, 6, 23, 0.5);
+  }
+}
+
+@container app (width <= 560px) {
+  .headerDivider {
+    display: none;
+  }
+
+  /* On a phone the controls wrap instead of scrolling, so every one stays in view. */
+  .headerControls {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    overflow-x: visible;
+  }
+
+  /* Menus span the window under their button instead of aligning to its edge,
+     which would push them off screen when the button sits on the left. */
+  .menuPanel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    position-try-fallbacks: none;
+  }
+
+  /* A wrapped row would start with a divider; the gaps separate the groups. */
+  .headerControls > :not([popover]):not(:first-child)::before {
+    display: none;
+  }
+
+  .preview {
+    padding: 14px 12px 24px;
   }
 }
 

@@ -429,6 +429,19 @@ export function App() {
     readonly SurfaceModel<SolidCatalogComponent>[]
   >([]);
   const [sidebarOpen, setSidebarOpen] = createStored('playground.sidebarOpen', true, parseFlag);
+  // In a narrow window the sidebar overlays the preview (the 720px container
+  // query in app.module.css; the app is as wide as the window). There it has its
+  // own state, closed at first and not stored, so closing it on a phone does not
+  // hide it on a wide screen.
+  const narrowQuery = matchMedia('(width <= 720px)');
+  const [narrow, setNarrow] = createSignal(narrowQuery.matches);
+  const onNarrowChange = (event: MediaQueryListEvent) => setNarrow(event.matches);
+  narrowQuery.addEventListener('change', onNarrowChange);
+  onCleanup(() => narrowQuery.removeEventListener('change', onNarrowChange));
+  const [overlayOpen, setOverlayOpen] = createSignal(false);
+  const showSidebar = () => (narrow() ? overlayOpen() : sidebarOpen());
+  const setShowSidebar = (open: boolean) =>
+    narrow() ? setOverlayOpen(open) : setSidebarOpen(open);
   const [panelOpen, setPanelOpen] = createStored('playground.panelOpen', true, parseFlag);
   const [panelHeight, setPanelHeight] = createStored('playground.panelHeight', 320, text => {
     const height = Number(text);
@@ -509,6 +522,8 @@ export function App() {
   // The hash selects the example, so links and the back button work.
   const select = (id: string) => {
     location.hash = encodeURIComponent(id);
+    // The overlay sidebar steps aside once an example is picked.
+    if (narrow()) setOverlayOpen(false);
   };
   const onHashChange = () => {
     const target = readLocation();
@@ -522,6 +537,10 @@ export function App() {
   let searchInput: HTMLInputElement | undefined;
   // 'j' and 'k' step through the examples, as in the React explorer; '/' searches.
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && narrow() && overlayOpen()) {
+      setOverlayOpen(false);
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (
       event.ctrlKey ||
@@ -534,7 +553,7 @@ export function App() {
     }
     if (event.key === '/') {
       event.preventDefault();
-      setSidebarOpen(true);
+      setShowSidebar(true);
       queueMicrotask(() => searchInput?.focus());
       return;
     }
@@ -639,22 +658,22 @@ export function App() {
         <div class={styles.headerStart}>
           <button
             class={styles.iconButton}
-            onClick={() => setSidebarOpen(!sidebarOpen())}
-            aria-label={sidebarOpen() ? 'Hide examples' : 'Show examples'}
-            aria-pressed={sidebarOpen() ? 'true' : 'false'}
-            title={sidebarOpen() ? 'Hide examples' : 'Show examples'}
+            onClick={() => setShowSidebar(!showSidebar())}
+            aria-label={showSidebar() ? 'Hide examples' : 'Show examples'}
+            aria-pressed={showSidebar() ? 'true' : 'false'}
+            title={showSidebar() ? 'Hide examples' : 'Show examples'}
           >
-            <Icon name={sidebarOpen() ? 'left_panel_close' : 'left_panel_open'} />
+            <Icon name={showSidebar() ? 'left_panel_close' : 'left_panel_open'} />
           </button>
           {/* The projects' own marks, each beside its name (the dark-surface variants). */}
           <span class={styles.brand}>
             <img src="/logos/a2ui-mark-light.svg" width="20" height="20" alt="" />
-            A2UI
+            <span class={styles.brandName}>A2UI</span>
             <span class={styles.brandPlus} aria-hidden="true">
               +
             </span>
             <img src="/logos/solid-icon-flat-dark.svg" width="19" height="18" alt="" />
-            <strong>Solid</strong>
+            <strong class={styles.brandName}>Solid</strong>
           </span>
           <span class={styles.headerDivider} aria-hidden="true" />
           <div class={styles.currentExample}>
@@ -867,8 +886,12 @@ export function App() {
         </div>
       </header>
 
-      <div class={cx(styles.body, !sidebarOpen() && styles.bodyNoSidebar)}>
-        <Show when={sidebarOpen()}>
+      <div class={cx(styles.body, !showSidebar() && styles.bodyNoSidebar)}>
+        <Show when={narrow() && overlayOpen()}>
+          {/* Behind the overlay sidebar: a click on the preview closes it. */}
+          <div class={styles.scrim} onClick={() => setOverlayOpen(false)} aria-hidden="true" />
+        </Show>
+        <Show when={showSidebar()}>
           <Sidebar
             examples={examples()}
             selectedId={example().id}
