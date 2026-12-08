@@ -21,7 +21,7 @@ pnpm add a2ui-solid @a2ui/web_core solid-js @solidjs/web zod
 - `node`: compiled to Solid's server output, so the package loads in Node without a bundler, for example in a test runner or in server code that builds catalogs.
 - `default`: compiled for the browser, for other tools.
 
-Rendering surfaces on the server is not supported yet: render them in the browser.
+Rendering surfaces on the server is experimental: see [Server Rendering](#server-rendering-experimental).
 
 ### Features that need a newer `@a2ui/web_core`
 
@@ -256,6 +256,51 @@ const ChatMarkdown = (props: {markdown: string}) => <Markdown text={props.markdo
 ```
 
 The component renders inside each `Text`, as part of the app's Solid tree, so it reads the app's context. When both are given, the component is used. `Text` reads one Markdown renderer for the whole page, so give the component to every `A2uiSurface` on the page or to none.
+
+## Server Rendering (experimental)
+
+`A2uiStreamedSurface` renders a surface on the server while the agent's messages arrive, with Solid's streaming server rendering, and the browser hydrates it. The page's shell goes out at once. Each component then streams out on its own, in any order, as soon as it has arrived and the data it is bound to has a value. Each part carries the messages processed by then, and the browser replays them into its own processor as it hydrates the part, so the surface is live afterwards.
+
+On the server, give it the processor the messages are played into (with the surface already created), every message processed so far, and a promise that resolves when no more will arrive:
+
+```tsx
+import {A2uiSkeleton, A2uiStreamedSurface} from 'a2ui-solid';
+
+const processed: unknown[] = [];
+const processor = new MessageProcessor([basicCatalog]);
+// Process each message the agent sends, and push it to `processed`.
+
+<A2uiStreamedSurface
+  processor={processor}
+  transcript={() => processed}
+  settled={agentDone}
+  fallbacks={{pending: A2uiSkeleton}}
+/>;
+```
+
+In the browser, render it in the same place with a new, empty processor with the same catalogs. Leave out `transcript` and `settled`:
+
+```tsx
+const processor = new MessageProcessor([basicCatalog], onAction);
+
+<A2uiStreamedSurface processor={processor} fallbacks={{pending: A2uiSkeleton}} />;
+```
+
+Put the styles in the page's head, so the server's HTML is styled before any script runs:
+
+```tsx
+import {skeletonStyles} from 'a2ui-solid';
+import {basicCatalogStyles} from 'a2ui-solid/catalogs/basic/v1';
+
+<style innerHTML={basicCatalogStyles() + skeletonStyles()} />;
+```
+
+Things to know:
+
+- It renders the processor's first surface. Use one processor per streamed surface.
+- Components from other catalogs that render as Lit elements are empty in the server's HTML. They render once the browser hydrates them: web_core's Lit elements render into their light DOM and bind to their data when connected, which Lit's server rendering does not support.
+- The Markdown renderer has to work on the server. `@a2ui/markdown-it` cleans its output with DOMPurify, which needs a DOM. markdown-it with raw HTML turned off escapes HTML and needs no cleaning.
+- web_core's basic catalog module defines Lit elements when it loads. In Node, Lit's Node build makes that work. A runtime that resolves Lit's browser build, such as a Cloudflare Worker built with Vite, needs Lit's Node build and its `HTMLElement` shim. [`examples/ssr-stream`](../../examples/ssr-stream) shows both, in a Worker.
 
 ## Styling
 

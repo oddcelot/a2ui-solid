@@ -1,4 +1,4 @@
-// The SSR streaming spike as a Cloudflare Worker: the server renders the page.
+// The SSR streaming example as a Cloudflare Worker: the server renders the page.
 {
   "name": "a2ui-solid-ssr-stream",
   "account_id": "1734cd05a848ccad1f3cdfa0b871f5cd",

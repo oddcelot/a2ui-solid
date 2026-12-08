@@ -2,7 +2,7 @@
   "name": "a2ui-solid-ssr-stream",
   "private": true,
   "version": "0.0.0",
-  "description": "Spike: an A2UI surface rendered on the server and streamed out of order with Solid's SSR",
+  "description": "An A2UI surface rendered on the server and streamed out of order with Solid's SSR",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
