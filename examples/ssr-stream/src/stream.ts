@@ -1,4 +1,4 @@
-import {MessageProcessor, type SurfaceModel} from '@a2ui/web_core';
+import {type Catalog, MessageProcessor, type SurfaceModel} from '@a2ui/web_core';
 import type {SolidCatalogComponent} from 'a2ui-solid';
 import {basicCatalog} from 'a2ui-solid/catalogs/basic/v1';
 import {
@@ -75,11 +75,12 @@ export function streamSurface(
   order: StreamOrder,
   pace: Exclude<StreamMode, 'off'>,
   seed?: number,
+  catalog: Catalog<SolidCatalogComponent> = basicCatalog,
 ): StreamedSurface | undefined {
   const example = EXAMPLES.get(id);
   if (!example) return undefined;
   const messages = seeded(seed, () => orderMessages(example.messages, order));
-  const processor = new MessageProcessor<SolidCatalogComponent>([basicCatalog]);
+  const processor = new MessageProcessor<SolidCatalogComponent>([catalog]);
   const start = Date.now();
   const timeline: {at: number; kind: string}[] = [];
   const processed: Message[] = [];

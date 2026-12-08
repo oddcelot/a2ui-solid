@@ -61,8 +61,9 @@ export interface BasicView {
   readonly awaitingData: (key: string) => boolean;
   /**
    * A document-unique prefix for the ids that tie the component's labels,
-   * controls and error messages together (the node's id, as on web_core's
-   * elements).
+   * controls and error messages together: the node's id, as on web_core's
+   * elements, or when rendering inline an id made from the surface, the
+   * component and its data path, which the server and the browser agree on.
    */
   readonly domId: string;
   /** The host element the view renders in, when it renders in one. */
@@ -165,6 +166,17 @@ function isAuthoredBinding(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * An id prefix for a node rendered inline, the same on the server and in the
+ * browser: web_core numbers its nodes per process, so `node.id` differs. Made
+ * from the surface id, the component id and the data path (which tells
+ * template instances apart), like ChoicePicker's radio group names.
+ */
+function inlineDomId(node: ComponentNode): string {
+  const surfaceId = node.context?.dataContext.surface?.id ?? 'default';
+  return `a2ui-${surfaceId}-${node.componentId}-${node.dataPath}`.replace(/[^A-Za-z0-9_-]/g, '_');
+}
+
 /** Defines the Solid view of a basic catalog component. */
 export function defineBasicView(
   name: string,
@@ -192,12 +204,13 @@ export function defineBasicView(
       return value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
     };
 
+    const domId = inlineRendering ? inlineDomId(node) : node.id;
     const content = render({
       props,
-      domId: node.id,
+      domId,
       host: hostElement,
       invalid: () => props['isValid'] === false,
-      errorId: () => (validationErrors(props).length > 0 ? `${node.id}-error` : undefined),
+      errorId: () => (validationErrors(props).length > 0 ? `${domId}-error` : undefined),
       label: () => attribute(accessibility()?.['label']),
       description: () => attribute(accessibility()?.['description']),
       node,

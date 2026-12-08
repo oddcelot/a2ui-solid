@@ -27,8 +27,10 @@ import {
   useContext,
 } from 'solid-js';
 import {Dynamic} from '@solidjs/web';
+import type {MarkdownRenderer} from '@a2ui/web_core';
 import {getMarkdownRenderer} from '@a2ui/web_core/universal';
 import {MarkdownComponentContext, useMarkdownRenderer} from '../markdown/context';
+import {SurfaceRenderContext} from '../surface/context';
 import {defineBasicView, stringProp} from './basic-view';
 import {TEXT_STYLES} from './styles';
 
@@ -59,6 +61,9 @@ function Markdown(props: {readonly text: string; readonly fallback: Element}): E
   if (MarkdownComponent) return <MarkdownComponent markdown={props.text} />;
 
   const renderer = useMarkdownRenderer();
+  if (useContext(SurfaceRenderContext)?.inline) {
+    return <InlineMarkdown text={props.text} renderer={renderer} fallback={props.fallback} />;
+  }
   const [rendered, setRendered] = createSignal<{readonly text: string; readonly html: string}>();
   let latest = 0;
   createEffect(
@@ -78,6 +83,27 @@ function Markdown(props: {readonly text: string; readonly fallback: Element}): E
   return (
     <Show when={rendered()?.text === props.text} fallback={props.fallback}>
       <span style={{display: 'contents'}} innerHTML={rendered()!.html} />
+    </Show>
+  );
+}
+
+/**
+ * {@link Markdown} when rendering inline: the HTML is an async value, so the
+ * server waits for it inside the part's `<Loading>` and the browser hydrates
+ * the HTML the server rendered.
+ */
+function InlineMarkdown(props: {
+  readonly text: string;
+  readonly renderer: MarkdownRenderer | null;
+  readonly fallback: Element;
+}): Element {
+  const html = createMemo(async () => {
+    const render = props.renderer ?? getMarkdownRenderer();
+    return render ? render(props.text) : undefined;
+  });
+  return (
+    <Show when={html() !== undefined} fallback={props.fallback}>
+      <span style={{display: 'contents'}} innerHTML={html()} />
     </Show>
   );
 }
