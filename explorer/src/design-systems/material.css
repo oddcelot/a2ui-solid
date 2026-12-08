@@ -1,0 +1,168 @@
+/*
+ * The Material 3 design system: Material's baseline dark color scheme as the
+ * md-sys tokens Material Web reads, Roboto Flex as its typeface, and the same
+ * tokens mapped onto the basic catalog's variables for the components it keeps.
+ * Scoped to .ds-material, which the playground puts on the surfaces.
+ */
+
+.ds-material {
+  --md-sys-color-primary: #d0bcff;
+  --md-sys-color-on-primary: #381e72;
+  --md-sys-color-primary-container: #4f378b;
+  --md-sys-color-on-primary-container: #eaddff;
+  --md-sys-color-secondary: #ccc2dc;
+  --md-sys-color-on-secondary: #332d41;
+  --md-sys-color-secondary-container: #4a4458;
+  --md-sys-color-on-secondary-container: #e8def8;
+  --md-sys-color-tertiary: #efb8c8;
+  --md-sys-color-on-tertiary: #492532;
+  --md-sys-color-error: #f2b8b5;
+  --md-sys-color-on-error: #601410;
+  --md-sys-color-error-container: #8c1d18;
+  --md-sys-color-on-error-container: #f9dedc;
+  --md-sys-color-background: #141218;
+  --md-sys-color-on-background: #e6e0e9;
+  --md-sys-color-surface: #141218;
+  --md-sys-color-on-surface: #e6e0e9;
+  --md-sys-color-surface-variant: #49454f;
+  --md-sys-color-on-surface-variant: #cac4d0;
+  --md-sys-color-surface-container-lowest: #0f0d13;
+  --md-sys-color-surface-container-low: #1d1b20;
+  --md-sys-color-surface-container: #211f26;
+  --md-sys-color-surface-container-high: #2b2930;
+  --md-sys-color-surface-container-highest: #36343b;
+  --md-sys-color-outline: #938f99;
+  --md-sys-color-outline-variant: #49454f;
+  --md-sys-color-inverse-surface: #e6e0e9;
+  --md-sys-color-inverse-on-surface: #322f35;
+  --md-sys-color-inverse-primary: #6750a4;
+  --md-sys-color-shadow: #000;
+  --md-sys-color-scrim: #000;
+  --md-ref-typeface-brand: 'Roboto Flex Variable', Roboto, system-ui, sans-serif;
+  --md-ref-typeface-plain: 'Roboto Flex Variable', Roboto, system-ui, sans-serif;
+
+  /* The basic catalog's variables, for Card, Text, Divider, Modal, ... */
+  --a2ui-color-background: var(--md-sys-color-surface);
+  --a2ui-color-on-background: var(--md-sys-color-on-surface);
+  --a2ui-color-surface: var(--md-sys-color-surface-container-low);
+  --a2ui-color-on-surface: var(--md-sys-color-on-surface);
+  --a2ui-color-primary: var(--md-sys-color-primary);
+  --a2ui-color-on-primary: var(--md-sys-color-on-primary);
+  --a2ui-color-secondary: var(--md-sys-color-secondary-container);
+  --a2ui-color-on-secondary: var(--md-sys-color-on-secondary-container);
+  --a2ui-color-border: var(--md-sys-color-outline-variant);
+  --a2ui-color-input: var(--md-sys-color-surface-container-highest);
+  --a2ui-color-on-input: var(--md-sys-color-on-surface);
+  --a2ui-border-radius: 4px;
+  --a2ui-text-caption-color: var(--md-sys-color-on-surface-variant);
+  /* An elevated card: level 1 shadow, the low container color, 12px corners. */
+  --a2ui-card-padding: 1rem;
+  --a2ui-card-border-radius: 12px;
+  --a2ui-card-border: none;
+  --a2ui-card-box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --a2ui-card-margin: 0;
+
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-ref-typeface-plain);
+}
+
+.md-stack,
+.md-slider,
+.md-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.md-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.md-label {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.006em;
+}
+
+.md-errors {
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  color: var(--md-sys-color-error);
+  font-size: 0.75rem;
+}
+
+/* A checkbox or radio and its label, Material's touch target around both. */
+.md-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.md-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.md-slider {
+  gap: 0;
+  /* Like the native range input, a slider needs a width to fill. */
+  width: 100%;
+  min-width: 12rem;
+}
+
+.md-slider md-slider {
+  width: 100%;
+}
+
+/* The button's label is a Text (or Icon) child: it takes the button's color and type. */
+.md-button :is(.a2ui-text, .a2ui-icon) {
+  color: inherit;
+}
+
+.md-button .a2ui-text {
+  font: inherit;
+}
+
+.md-tabs md-tabs {
+  --md-primary-tab-container-color: transparent;
+}
+
+/* The selected tab's panel fades in. */
+.md-tabs__panel {
+  padding-top: 8px;
+  transition: opacity 250ms cubic-bezier(0.2, 0, 0, 1);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* Basic components the design system keeps. */
+.ds-material .a2ui-divider {
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+.ds-material .a2ui-modal-content {
+  border: none;
+  border-radius: 28px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.ds-material .a2ui-date-time-container input {
+  height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+}

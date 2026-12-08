@@ -233,7 +233,12 @@ body {
     .ds-field,
     .ds-stack,
     .ds-slider,
-    .ds-tabs
+    .ds-tabs,
+    .md-button,
+    .md-field,
+    .md-stack,
+    .md-slider,
+    .md-tabs
   ) {
   transition:
     opacity var(--arrive-dur) var(--arrive-ease),

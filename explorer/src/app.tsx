@@ -151,6 +151,11 @@ const BASIC_RENDERERS: readonly {
     label: 'shadcn/ui style',
     title: "The same catalog drawn with Kobalte's accessible parts in shadcn/ui's neutral look",
   },
+  {
+    id: 'material',
+    label: 'Material 3',
+    title: "The same catalog drawn with Material Web's components in a Material dark color scheme",
+  },
 ];
 
 const DEFAULT_PRIMARY_COLOR = '#1177ee';

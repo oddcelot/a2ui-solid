@@ -1,4 +1,4 @@
-import {createSignal, type Element, For, Show} from 'solid-js';
+import {createSignal, For, Show} from 'solid-js';
 import {Button as KButton} from '@kobalte/core/button';
 import {Checkbox} from '@kobalte/core/checkbox';
 import {RadioGroup} from '@kobalte/core/radio-group';
@@ -6,13 +6,9 @@ import {Slider} from '@kobalte/core/slider';
 import {Tabs} from '@kobalte/core/tabs';
 import {TextField} from '@kobalte/core/text-field';
 import {ToggleGroup} from '@kobalte/core/toggle-group';
-import type {Catalog, ComponentApi} from '@a2ui/web_core';
-import {
-  createComponentImplementation,
-  createNodeAction,
-  type SolidA2uiComponentProps,
-  type SolidCatalogComponent,
-} from 'a2ui-solid';
+import type {Catalog} from '@a2ui/web_core';
+import {createNodeAction, type SolidCatalogComponent} from 'a2ui-solid';
+import {choices, Errors, sliderRange, text, type Views, withViews} from './shared';
 import './shadcn.css';
 
 /*
@@ -23,56 +19,13 @@ import './shadcn.css';
  * Divider, Modal, ...) are the Solid basic components restyled by the CSS.
  */
 
-/**
- * A view's props: the fields of the replaced basic components (v0.9 and
- * v1.0), resolved, with the setter of the bound `value`.
- */
-interface Props {
-  readonly child?: string;
-  readonly variant?: string;
-  readonly action?: () => void | Promise<void>;
-  readonly label?: unknown;
-  readonly value?: unknown;
-  readonly setValue?: (value: unknown) => void;
-  readonly placeholder?: string;
-  readonly isValid?: boolean;
-  readonly validationErrors?: readonly string[];
-  readonly min?: number;
-  readonly max?: number;
-  readonly steps?: number;
-  readonly tabs?: readonly {readonly title: unknown; readonly child: string}[];
-  readonly options?: readonly {readonly label: unknown; readonly value: string}[];
-  readonly displayStyle?: string;
-  readonly filterable?: boolean;
-}
-type View = SolidA2uiComponentProps<Props>;
-
-/** A resolved text prop as a string; anything but a string or number shows nothing. */
-const text = (value: unknown): string =>
-  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-
-/** The validation errors of a component with checks, under it. */
-function Errors(props: {readonly view: View}) {
-  const errors = () =>
-    props.view.props.isValid === false
-      ? ((props.view.props.validationErrors ?? []) as string[])
-      : [];
-  return (
-    <Show when={errors().length > 0}>
-      <ul class="ds-errors" ref={props.view.validationErrorsRef}>
-        <For each={errors()}>{error => <li>{error}</li>}</For>
-      </ul>
-    </Show>
-  );
-}
-
 const Check = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
     <path d="M20 6 9 17l-5-5" />
   </svg>
 );
 
-const views: Record<string, (view: View) => Element> = {
+const views: Views = {
   Button: view => {
     const action = createNodeAction(() => view.props.action);
     return (
@@ -123,7 +76,7 @@ const views: Record<string, (view: View) => Element> = {
             ref={view.accessibilityRef}
           />
         </Show>
-        <Errors view={view} />
+        <Errors view={view} class="ds-errors" />
       </TextField>
     );
   },
@@ -144,21 +97,12 @@ const views: Record<string, (view: View) => Element> = {
         </Checkbox.Control>
         <Checkbox.Label class="ds-label ds-label--inline">{text(view.props.label)}</Checkbox.Label>
       </Checkbox>
-      <Errors view={view} />
+      <Errors view={view} class="ds-errors" />
     </div>
   ),
 
   Slider: view => {
-    const min = () => (typeof view.props.min === 'number' ? view.props.min : 0);
-    const max = () => (typeof view.props.max === 'number' ? view.props.max : 100);
-    // `steps` (v1.0) divides the range into that many steps. Without it, whole
-    // numbers, or hundredths of a range of 100 or less (a 0 to 1 volume).
-    const step = () => {
-      const range = max() - min();
-      if (typeof view.props.steps === 'number' && view.props.steps > 0 && range > 0)
-        return range / view.props.steps;
-      return range > 100 ? 1 : range / 100;
-    };
+    const {min, max, step} = sliderRange(view);
     return (
       <Slider
         class="ds-slider"
@@ -178,7 +122,7 @@ const views: Record<string, (view: View) => Element> = {
             <Slider.Input ref={view.accessibilityRef} />
           </Slider.Thumb>
         </Slider.Track>
-        <Errors view={view} />
+        <Errors view={view} class="ds-errors" />
       </Slider>
     );
   },
@@ -210,20 +154,7 @@ const views: Record<string, (view: View) => Element> = {
 
   ChoicePicker: view => {
     const [filter, setFilter] = createSignal('');
-    const options = () => {
-      const all = view.props.options ?? [];
-      const query = filter().toLowerCase();
-      return view.props.filterable && query
-        ? all.filter(option => text(option.label).toLowerCase().includes(query))
-        : all;
-    };
-    const selected = (): string[] =>
-      Array.isArray(view.props.value)
-        ? (view.props.value as string[])
-        : typeof view.props.value === 'string'
-          ? [view.props.value]
-          : [];
-    const multiple = () => view.props.variant === 'multipleSelection';
+    const {options, selected, multiple, choose} = choices(view, filter);
     const label = () =>
       view.props.label ? <span class="ds-label">{text(view.props.label)}</span> : null;
     return (
@@ -274,13 +205,7 @@ const views: Record<string, (view: View) => Element> = {
                   <Checkbox
                     class="ds-checkbox"
                     checked={selected().includes(option.value)}
-                    onChange={checked =>
-                      view.props.setValue?.(
-                        checked
-                          ? [...selected(), option.value]
-                          : selected().filter(value => value !== option.value),
-                      )
-                    }
+                    onChange={checked => choose(option.value, checked)}
                   >
                     <Checkbox.Input class="ds-checkbox__input" />
                     <Checkbox.Control class="ds-checkbox__control">
@@ -307,7 +232,7 @@ const views: Record<string, (view: View) => Element> = {
               if (multiple()) view.props.setValue?.(values);
               else {
                 const added = values.find(value => !selected().includes(value));
-                if (added) view.props.setValue?.([added]);
+                if (added) choose(added, true);
               }
             }}
           >
@@ -320,7 +245,7 @@ const views: Record<string, (view: View) => Element> = {
             </For>
           </ToggleGroup>
         </Show>
-        <Errors view={view} />
+        <Errors view={view} class="ds-errors" />
       </div>
     );
   },
@@ -328,26 +253,7 @@ const views: Record<string, (view: View) => Element> = {
 
 /**
  * Returns a copy of `catalog` whose Button, TextField, CheckBox, Slider, Tabs
- * and ChoicePicker are the shadcn-style ones. Each keeps the API (name,
- * schema) of the entry it replaces, so v0.9 and v1.0 catalogs both work.
+ * and ChoicePicker are the shadcn-style ones.
  */
-export function withShadcnComponents(
-  catalog: Catalog<SolidCatalogComponent>,
-): Catalog<SolidCatalogComponent> {
-  const components = new Map<string, SolidCatalogComponent>();
-  for (const [name, entry] of catalog.components) {
-    const view = views[name];
-    components.set(
-      name,
-      view
-        ? (createComponentImplementation(
-            entry as ComponentApi,
-            view as never,
-          ) as SolidCatalogComponent)
-        : entry,
-    );
-  }
-  const copy = Object.create(Object.getPrototypeOf(catalog)) as Catalog<SolidCatalogComponent>;
-  Object.assign(copy, catalog, {components});
-  return copy;
-}
+export const withShadcnComponents = (catalog: Catalog<SolidCatalogComponent>) =>
+  withViews(catalog, views);
