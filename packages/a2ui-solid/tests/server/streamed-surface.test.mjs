@@ -13,8 +13,9 @@ import {basicCatalog} from 'a2ui-solid/catalogs/basic/v1';
 const SURFACE = 's1';
 
 /**
- * Plays `later` into a processor one message per turn after `first`, and
- * renders the surface while they arrive. Resolves with the chunks Solid
+ * Plays `later` into a processor one message at a time after `first`, and
+ * renders the surface while they arrive. `later` starts once the first chunk
+ * is written, so the test does not depend on how fast the machine is. Resolves with the chunks Solid
  * streamed, each with the number of messages processed when it was written.
  */
 async function stream(first, later, renderMarkdown) {
@@ -25,7 +26,10 @@ async function stream(first, later, renderMarkdown) {
     processed.push(message);
   };
   first.forEach(process);
+  let shellWritten;
+  const shell = new Promise(resolve => (shellWritten = resolve));
   const settled = (async () => {
+    await shell;
     for (const message of later) {
       await new Promise(resolve => setTimeout(resolve, 30));
       process(message);
@@ -48,7 +52,10 @@ async function stream(first, later, renderMarkdown) {
       },
       {onError: reject},
     ).pipe({
-      write: html => chunks.push({html, messages: processed.length}),
+      write: html => {
+        chunks.push({html, messages: processed.length});
+        shellWritten();
+      },
       end: resolve,
     });
   });
@@ -90,8 +97,10 @@ test('streams each part once its data has arrived', async () => {
   assert.doesNotMatch(markup([chunks[0]]), /Hello|World/);
   const title = chunks.findIndex(chunk => markup([chunk]).includes('Hello'));
   const body = chunks.findIndex(chunk => markup([chunk]).includes('World'));
+  // Each part goes out once its own data has arrived: the title after the
+  // second message, the body after the third.
   assert.ok(chunks[title].messages >= 2);
-  assert.ok(body > title, 'the body part streams after the title part');
+  assert.ok(chunks[body].messages >= 3);
 });
 
 test('waits for the data of a template list', async () => {
