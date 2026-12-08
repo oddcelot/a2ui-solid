@@ -4,3 +4,6 @@ dist/
 explorer/public/a2ui-sandbox/
 .DS_Store
 .wrangler/
+
+# Tarballs from pnpm pack / npm pack.
+*.tgz
