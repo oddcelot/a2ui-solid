@@ -27,26 +27,31 @@
     ".": {
       "types": "./dist/index.d.ts",
       "solid": "./dist/source/index.jsx",
+      "node": "./dist/server/index.mjs",
       "default": "./dist/index.js"
     },
     "./v0_9": {
       "types": "./dist/v0_9/index.d.ts",
       "solid": "./dist/source/v0_9/index.jsx",
+      "node": "./dist/server/v0_9/index.mjs",
       "default": "./dist/v0_9/index.js"
     },
     "./v0_9/basic_catalog": {
       "types": "./dist/v0_9/basic_catalog/index.d.ts",
       "solid": "./dist/source/v0_9/basic_catalog/index.jsx",
+      "node": "./dist/server/v0_9/basic_catalog/index.mjs",
       "default": "./dist/v0_9/basic_catalog/index.js"
     },
     "./catalogs/basic/v1": {
       "types": "./dist/catalogs/basic/v1.d.ts",
       "solid": "./dist/source/catalogs/basic/v1.jsx",
+      "node": "./dist/server/catalogs/basic/v1.mjs",
       "default": "./dist/catalogs/basic/v1.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "sideEffects": false,
   "scripts": {

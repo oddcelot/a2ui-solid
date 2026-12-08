@@ -27,6 +27,20 @@ export default defineConfig(({mode}) => ({
       dts: true,
       plugins: [solid()],
     },
+    // The server build (`node` condition): compiled to Solid's SSR output, with
+    // hydration keys, for code that runs in Node without Solid's compiler (a
+    // test runner, or server rendering without the Vite plugin). The browser
+    // build would call client-only APIs at import there.
+    {
+      entry: ENTRY,
+      outDir: 'dist/server',
+      clean: false,
+      format: 'esm',
+      platform: 'node',
+      sourcemap: true,
+      dts: false,
+      plugins: [solid({solid: {generate: 'ssr', hydratable: true}})],
+    },
     // The uncompiled build for Solid's `solid` condition: one module per source
     // file with the JSX kept, so the app's Solid compiler builds it.
     {

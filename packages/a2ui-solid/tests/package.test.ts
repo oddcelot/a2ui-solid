@@ -52,10 +52,10 @@ describe('package', () => {
     expect(names).toContain('A2uiSurface');
   });
 
-  it('declares a types, solid and default condition for every entry point', () => {
+  it('declares a types, solid, node and default condition for every entry point', () => {
     const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    for (const entry of ['.', './v0_9']) {
-      expect(Object.keys(manifest.exports[entry])).toEqual(['types', 'solid', 'default']);
+    for (const entry of Object.keys(manifest.exports)) {
+      expect(Object.keys(manifest.exports[entry])).toEqual(['types', 'solid', 'node', 'default']);
     }
     expect(manifest.peerDependencies).toMatchObject({
       'solid-js': expect.any(String),

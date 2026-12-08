@@ -15,7 +15,13 @@ A [Solid 2](https://www.solidjs.com/) renderer for [A2UI](https://a2ui.org/) (Ag
 pnpm add a2ui-solid @a2ui/web_core solid-js @solidjs/web zod
 ```
 
-`solid-js` and `@solidjs/web` are peer dependencies (version 2). `@a2ui/web_core` 0.17.0 or later is required. The package ships Solid's `solid` export condition with uncompiled JSX, which `@solidjs/vite-plugin` picks up, and a compiled build for other tools.
+`solid-js` and `@solidjs/web` are peer dependencies (version 2). `@a2ui/web_core` 0.17.0 or later is required. The package ships three builds:
+
+- `solid`: uncompiled JSX, which `@solidjs/vite-plugin` and other Solid-aware bundlers pick up.
+- `node`: compiled to Solid's server output, so the package loads in Node without a bundler, for example in a test runner or in server code that builds catalogs.
+- `default`: compiled for the browser, for other tools.
+
+Rendering surfaces on the server is not supported yet: render them in the browser.
 
 ### Features that need a newer `@a2ui/web_core`
 
