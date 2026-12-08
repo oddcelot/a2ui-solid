@@ -6,11 +6,12 @@ import {
   NotReadyError,
   runWithOwner,
   untrack,
+  useContext,
 } from 'solid-js';
 import type {A2uiMetadata, ComponentNode, NodeProps} from '@a2ui/web_core';
 import {UnresolvedChildReference} from '../nodes/child-node';
 import {fromA2uiSignal, fromA2uiSignalLazily} from '../reactivity/bridge';
-import {useA2uiSurface} from '../surface/context';
+import {SurfaceRenderContext} from '../surface/context';
 import type {NodeBuildChild, SolidA2uiComponentProps} from '../types';
 import {hostRefsOf} from './host-refs';
 import {toViewProps, type ViewProps} from './view-props';
@@ -43,12 +44,19 @@ function reactiveProps(view: Accessor<ViewProps>, suspend = false): Record<strin
   const read = (key: string): unknown => {
     let memo = memos.get(key);
     if (!memo) {
+      // Transparent: the memo takes no hydration id. Memos made on first read
+      // are made in read order, which differs between the server's and the
+      // browser's compiled output, so numbered ones would shift the keys of
+      // the elements after them.
       memo = runWithOwner(owner, () =>
-        createMemo(() => {
-          const current = view();
-          if (suspend && current.pending.has(key)) throw new NotReadyError(key);
-          return current.props[key];
-        }),
+        createMemo(
+          () => {
+            const current = view();
+            if (suspend && current.pending.has(key)) throw new NotReadyError(key);
+            return current.props[key];
+          },
+          {transparent: true},
+        ),
       );
       memos.set(key, memo);
     }
@@ -108,9 +116,11 @@ export function createNodeView(
   buildChild: NodeBuildChild,
   options: NodeViewOptions = {},
 ): NodeView {
-  const surface = useA2uiSurface();
-  const resolved = fromA2uiSignal(node.props);
-  const view = createMemo(() => toViewProps(node, resolved()));
+  const renderContext = useContext(SurfaceRenderContext);
+  const surface = renderContext?.surface;
+  const positional = !!renderContext?.inline;
+  const resolved = fromA2uiSignal(node.props, {holdWhileHydrating: positional});
+  const view = createMemo(() => toViewProps(node, resolved(), positional));
   const metadata = fromA2uiSignalLazily(node.metadata);
   const refs = hostRefsOf(node);
 

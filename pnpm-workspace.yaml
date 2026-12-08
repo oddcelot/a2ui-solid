@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - explorer
+  - examples/*
 minimumReleaseAgeExclude:
   - "@a2ui/catalog-mcp@0.2.0"
   - "@a2ui/markdown-it@0.2.5"

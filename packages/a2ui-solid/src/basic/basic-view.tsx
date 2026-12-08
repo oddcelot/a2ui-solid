@@ -26,6 +26,7 @@ import {
   untrack,
   useContext,
 } from 'solid-js';
+import {Dynamic} from '@solidjs/web';
 import {type ComponentNode, ResolvedBinding} from '@a2ui/web_core';
 import {
   computeColorVariant,
@@ -34,6 +35,7 @@ import {
 } from '@a2ui/web_core/catalogs/basic/v1';
 import {createNodeView} from '../binding/use-node-view';
 import {HostElementContext} from '../catalog/host-styles';
+import {SurfaceRenderContext} from '../surface/context';
 import type {NodeViewProps} from '../types';
 
 /** A child reference in view props: a token, or a token with the data path of a template item. */
@@ -59,8 +61,9 @@ export interface BasicView {
   readonly awaitingData: (key: string) => boolean;
   /**
    * A document-unique prefix for the ids that tie the component's labels,
-   * controls and error messages together (the node's id, as on web_core's
-   * elements).
+   * controls and error messages together: the node's id, as on web_core's
+   * elements, or when rendering inline an id made from the surface, the
+   * component and its data path, which the server and the browser agree on.
    */
   readonly domId: string;
   /** The host element the view renders in, when it renders in one. */
@@ -104,6 +107,17 @@ export interface BasicViewDefinition {
   readonly css: string;
   readonly host: HostLayout;
   readonly view: Component<NodeViewProps>;
+}
+
+/** `values` without the entries that are `undefined`. */
+function definedValues(
+  values: Readonly<Record<string, string | undefined>> | undefined,
+): Record<string, string> {
+  const defined: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values ?? {})) {
+    if (value !== undefined) defined[key] = value;
+  }
+  return defined;
 }
 
 /** Sets `next` on the host and removes what `previous` set that `next` does not. */
@@ -152,6 +166,17 @@ function isAuthoredBinding(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * An id prefix for a node rendered inline, the same on the server and in the
+ * browser: web_core numbers its nodes per process, so `node.id` differs. Made
+ * from the surface id, the component id and the data path (which tells
+ * template instances apart), like ChoicePicker's radio group names.
+ */
+function inlineDomId(node: ComponentNode): string {
+  const surfaceId = node.context?.dataContext.surface?.id ?? 'default';
+  return `a2ui-${surfaceId}-${node.componentId}-${node.dataPath}`.replace(/[^A-Za-z0-9_-]/g, '_');
+}
+
 /** Defines the Solid view of a basic catalog component. */
 export function defineBasicView(
   name: string,
@@ -162,6 +187,7 @@ export function defineBasicView(
   const view: Component<NodeViewProps> = viewProps => {
     const node = viewProps.node;
     const hostElement = useContext(HostElementContext);
+    const inlineRendering = !!useContext(SurfaceRenderContext)?.inline;
     let hostState: (() => HostState) | undefined;
     // The theme's variables (`--a2ui-spacing-m` and so on), as the Lit elements inject them.
     injectBasicCatalogStyles();
@@ -178,17 +204,20 @@ export function defineBasicView(
       return value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
     };
 
+    const domId = inlineRendering ? inlineDomId(node) : node.id;
     const content = render({
       props,
-      domId: node.id,
+      domId,
       host: hostElement,
       invalid: () => props['isValid'] === false,
-      errorId: () => (validationErrors(props).length > 0 ? `${node.id}-error` : undefined),
+      errorId: () => (validationErrors(props).length > 0 ? `${domId}-error` : undefined),
       label: () => attribute(accessibility()?.['label']),
       description: () => attribute(accessibility()?.['description']),
       node,
       buildChild: child => nodeView.buildChild(idOf(child), basePathOf(child)),
       canRender: child => {
+        // Inline, every position renders and waits for its child itself.
+        if (inlineRendering) return true;
         const found = childNode(idOf(child), basePathOf(child));
         return !!found && found.state === 'resolved' && !!found.impl && !found.disposed;
       },
@@ -214,20 +243,28 @@ export function defineBasicView(
       },
     });
 
-    // As web_core's basic catalog elements do on themselves.
-    if (host === 'box' && hostElement) {
-      createRenderEffect(
-        (): HostState => {
-          const extra = hostState?.();
-          return {
-            style: {...theme, ...weightStyle(), ...extra?.style},
-            attributes: extra?.attributes,
-          };
-        },
-        (next, previous) => applyHostState(hostElement, next, previous),
-      );
+    // What web_core's basic catalog elements set on themselves.
+    const state = (): HostState => {
+      if (host === 'contents') return {style: {display: 'contents'}};
+      const extra = hostState?.();
+      return {style: {...theme, ...weightStyle(), ...extra?.style}, attributes: extra?.attributes};
+    };
+    if (hostElement) {
+      if (host === 'box') {
+        createRenderEffect(state, (next, previous) => applyHostState(hostElement, next, previous));
+      }
+      return content;
     }
-    return content;
+    // No host element (server rendering): the view writes its host into the markup.
+    return (
+      <Dynamic
+        component={`a2ui-solid-basic-${name.toLowerCase()}`}
+        style={definedValues(state().style)}
+        {...definedValues(state().attributes)}
+      >
+        {content}
+      </Dynamic>
+    );
   };
   return {name, css, host, view};
 }

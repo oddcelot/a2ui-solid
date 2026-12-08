@@ -1,3 +1,9 @@
+## Unreleased
+
+- Add `A2uiStreamedSurface`, experimental: renders a surface on the server while the agent's messages arrive, with Solid's streaming server rendering, and hydrates it in the browser. Each component streams out once it has arrived and its data has a value, in any order, and carries the messages processed by then, which the browser replays into its own processor. All 43 v1.0 examples of the basic catalog hydrate in every stream order tried. Components that render as Lit elements are empty in the server's HTML and render after hydration.
+- Add `basicCatalogStyles()` (from `a2ui-solid/catalogs/basic/v1` and `a2ui-solid/v0_9/basic_catalog`) and `skeletonStyles()`, the CSS of the basic catalog and of skeletons, for the head of a page rendered on the server.
+- `A2uiSkeleton` renders as markup on the server.
+
 ## 0.1.0
 
 First release.

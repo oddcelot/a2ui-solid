@@ -6,6 +6,7 @@ import {describe, expect, it} from 'vite-plus/test';
 const RUNTIME_EXPORTS = [
   'A2uiSkeleton',
   'A2uiSolidHost',
+  'A2uiStreamedSurface',
   'A2uiSurface',
   'MarkdownComponentContext',
   'MarkdownContext',
@@ -20,6 +21,7 @@ const RUNTIME_EXPORTS = [
   'fromA2uiSignalWhen',
   'skeletonFallbacks',
   'skeletonKind',
+  'skeletonStyles',
   'toWebComponent',
   'trackA2uiEvent',
   'useA2uiSurface',

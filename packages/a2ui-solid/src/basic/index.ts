@@ -9,6 +9,7 @@ import {Button, Card, Column, List, Modal, Row, Tabs} from './containers';
 import {CheckBox, ChoicePicker, DateTimeInput, Slider, TextField} from './inputs';
 import {AudioPlayer, Divider, Icon, Image, Video} from './media';
 import {Text} from './text';
+import {THEME_STYLES} from './theme';
 
 /**
  * The basic catalog components rendered with Solid, by the tag name of the
@@ -101,4 +102,14 @@ export function withSolidBasicComponents<T extends ComponentApi>(
   const copy = Object.create(Object.getPrototypeOf(catalog)) as Catalog<SolidCatalogComponent>;
   Object.assign(copy, catalog, {components});
   return copy;
+}
+
+/**
+ * The CSS of the basic catalog in Solid: web_core's theme variables and every
+ * component's styles. In a browser the components add their styles
+ * themselves; a page rendered on the server puts this in a `<style>` in its
+ * head, so the HTML is styled before any script runs.
+ */
+export function basicCatalogStyles(): string {
+  return [THEME_STYLES, ...new Set([...SOLID_VIEWS.values()].map(view => view.css))].join('\n');
 }

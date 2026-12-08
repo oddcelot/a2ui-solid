@@ -56,10 +56,11 @@
   "sideEffects": false,
   "scripts": {
     "build": "vp pack",
-    "test": "vp test run && pnpm run test:solid-basic",
+    "test": "vp test run && pnpm run test:solid-basic && pnpm run test:server",
     "test:watch": "vp test",
     "clean": "rm -rf dist",
     "prepublishOnly": "pnpm run clean && pnpm run build",
+    "test:server": "node --test tests/server/",
     "test:solid-basic": "A2UI_SOLID_BASIC=1 vp test run tests/adapter_conformance.test.tsx tests/e2e_scenarios.test.tsx"
   },
   "dependencies": {
