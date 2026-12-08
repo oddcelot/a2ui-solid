@@ -44,12 +44,19 @@ function reactiveProps(view: Accessor<ViewProps>, suspend = false): Record<strin
   const read = (key: string): unknown => {
     let memo = memos.get(key);
     if (!memo) {
+      // Transparent: the memo takes no hydration id. Memos made on first read
+      // are made in read order, which differs between the server's and the
+      // browser's compiled output, so numbered ones would shift the keys of
+      // the elements after them.
       memo = runWithOwner(owner, () =>
-        createMemo(() => {
-          const current = view();
-          if (suspend && current.pending.has(key)) throw new NotReadyError(key);
-          return current.props[key];
-        }),
+        createMemo(
+          () => {
+            const current = view();
+            if (suspend && current.pending.has(key)) throw new NotReadyError(key);
+            return current.props[key];
+          },
+          {transparent: true},
+        ),
       );
       memos.set(key, memo);
     }

@@ -243,31 +243,36 @@ export function InlineChildNode(props: {
   const info = {componentId: props.node.componentId, parentComponentType: props.parentType};
 
   return (
-    <Loading fallback={context.fallbacks?.pending?.(info)}>
-      <InlinePart inline={inline} ready={() => whenReady(find, inline.settled)}>
-        {() => {
-          // Created after the part's messages are applied, so it starts at the
-          // node the server rendered: a child that arrived after its parent
-          // replaced the placeholder the parent's messages left. Subscribes
-          // through the mirror, but reads web_core itself: right after a batch
-          // is applied, the mirror has not caught up until the next flush.
-          const current = createMemo(() => {
-            parentProps?.();
-            return find(peekValue);
-          });
-          return (
-            <Show when={current()} keyed>
-              {node => (
-                <InlineNodeView
-                  node={node}
-                  parentType={props.parentType}
-                  fallbacks={context.fallbacks}
-                />
-              )}
-            </Show>
-          );
-        }}
-      </InlinePart>
-    </Loading>
+    // Each position in its own element: a parent that re-renders its list of
+    // children while the browser hydrates would otherwise take a sibling's
+    // streamed HTML out of the page before that sibling has hydrated.
+    <Dynamic component="a2ui-slot" style={{display: 'contents'}}>
+      <Loading fallback={context.fallbacks?.pending?.(info)}>
+        <InlinePart inline={inline} ready={() => whenReady(find, inline.settled)}>
+          {() => {
+            // Created after the part's messages are applied, so it starts at the
+            // node the server rendered: a child that arrived after its parent
+            // replaced the placeholder the parent's messages left. Subscribes
+            // through the mirror, but reads web_core itself: right after a batch
+            // is applied, the mirror has not caught up until the next flush.
+            const current = createMemo(() => {
+              parentProps?.();
+              return find(peekValue);
+            });
+            return (
+              <Show when={current()} keyed>
+                {node => (
+                  <InlineNodeView
+                    node={node}
+                    parentType={props.parentType}
+                    fallbacks={context.fallbacks}
+                  />
+                )}
+              </Show>
+            );
+          }}
+        </InlinePart>
+      </Loading>
+    </Dynamic>
   );
 }
