@@ -379,16 +379,25 @@ function createRun(config: SessionConfig): Run {
   };
 }
 
-/** A value kept in localStorage, for layout preferences. */
+/**
+ * A value kept in localStorage, for layout preferences. `preferred` (from the
+ * URL) wins over the stored value, and is stored.
+ */
 function createStored<T>(
   key: string,
   fallback: T,
   parse: (text: string) => T | undefined,
+  preferred?: T,
 ): [Accessor<T>, (value: T) => void] {
   let initial = fallback;
   try {
-    const text = localStorage.getItem(key);
-    if (text !== null) initial = parse(text) ?? fallback;
+    if (preferred !== undefined) {
+      initial = preferred;
+      localStorage.setItem(key, String(preferred));
+    } else {
+      const text = localStorage.getItem(key);
+      if (text !== null) initial = parse(text) ?? fallback;
+    }
   } catch {
     // Storage can be unavailable; the value still works for this page.
   }
@@ -424,13 +433,34 @@ function ErrorMessage(props: {readonly message: string}) {
   );
 }
 
+/**
+ * The settings a link can carry besides the version and the example, with
+ * their defaults: `?design=webawesome&theme=shoelace&pace=steady&order=shuffled&source=server`.
+ */
+const URL_DEFAULTS = {pace: 'off', order: 'shell', source: 'browser'} as const;
+
+/** A URL parameter's value, if it is one of `options`. */
+function urlChoice<T extends string>(
+  name: string,
+  options: readonly {readonly id: T}[],
+): T | undefined {
+  const value = new URLSearchParams(location.search).get(name);
+  return options.find(option => option.id === value)?.id;
+}
+
 export function App() {
   const initial = readLocation();
   const [version, setVersion] = createSignal<SpecVersion>(initial.version);
   const [selectedId, setSelectedId] = createSignal(findExample(initial.version, initial.id).id);
-  const [stream, setStream] = createSignal<StreamMode>('off');
-  const [order, setOrder] = createSignal<OrderChoice>('shell');
-  const [source, setSource] = createSignal<StreamSource>('browser');
+  const [stream, setStream] = createSignal<StreamMode>(
+    urlChoice('pace', STREAM_MODES) ?? URL_DEFAULTS.pace,
+  );
+  const [order, setOrder] = createSignal<OrderChoice>(
+    urlChoice('order', ORDER_CHOICES) ?? URL_DEFAULTS.order,
+  );
+  const [source, setSource] = createSignal<StreamSource>(
+    urlChoice('source', STREAM_SOURCES) ?? URL_DEFAULTS.source,
+  );
   const [showFallbacks, setShowFallbacks] = createSignal(true);
   // Components fade in as they arrive (the @starting-style rules in styles.css).
   const [arrivals, setArrivals] = createStored('playground.arrivals', true, parseFlag);
@@ -438,12 +468,14 @@ export function App() {
     'playground.renderer',
     'solid',
     text => (BASIC_RENDERERS.some(item => item.id === text) ? (text as BasicRenderer) : undefined),
+    urlChoice('design', BASIC_RENDERERS),
   );
   const [waTheme, setWaTheme] = createStored<WebAwesomeTheme>(
     'playground.waTheme',
     'awesome',
     text =>
       WEB_AWESOME_THEMES.some(item => item.id === text) ? (text as WebAwesomeTheme) : undefined,
+    urlChoice('theme', WEB_AWESOME_THEMES),
   );
   // A design system built on web components loads them when first picked; the
   // switch waits for them, so the surface does not show undefined elements.
@@ -536,12 +568,31 @@ export function App() {
     setRun(r => r + 1);
   };
 
-  // The URL is `?version=1.0#<file-stem>`, as in the React explorer.
+  // The URL is `?version=1.0#<file-stem>`, as in the React explorer, plus the
+  // design and the stream settings, so a link shows the same preview. The design
+  // is always written (it is stored, so a link without it would show the
+  // reader's own); the stream settings only when they are not the default.
   createEffect(
-    () => ({version: version(), id: example().id}),
+    () => ({
+      version: version(),
+      id: example().id,
+      design: renderer(),
+      theme: waTheme(),
+      pace: stream(),
+      order: order(),
+      source: source(),
+    }),
     selected => {
       const url = new URL(location.href);
-      url.searchParams.set('version', selected.version === 'v1.0' ? '1.0' : '0.9');
+      const params = url.searchParams;
+      params.set('version', selected.version === 'v1.0' ? '1.0' : '0.9');
+      params.set('design', selected.design);
+      if (selected.design === 'webawesome') params.set('theme', selected.theme);
+      else params.delete('theme');
+      for (const name of ['pace', 'order', 'source'] as const) {
+        if (selected[name] === URL_DEFAULTS[name]) params.delete(name);
+        else params.set(name, selected[name]);
+      }
       url.hash = selected.id;
       if (url.href !== location.href) history.replaceState(null, '', url);
     },
