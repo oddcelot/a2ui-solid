@@ -1,0 +1,110 @@
+/*
+ * The Web Awesome design system: the theme's tokens (--wa-*) mapped onto the
+ * basic catalog's variables for the components it keeps (Text, Image, List,
+ * DateTimeInput, ...), and the layout around Web Awesome's elements. Scoped to
+ * .ds-webawesome; the theme classes (wa-dark wa-theme-<name> wa-palette-<name>)
+ * sit on the same element.
+ */
+
+.ds-webawesome {
+  --a2ui-color-background: var(--wa-color-surface-default);
+  --a2ui-color-on-background: var(--wa-color-text-normal);
+  --a2ui-color-surface: var(--wa-color-surface-raised);
+  --a2ui-color-on-surface: var(--wa-color-text-normal);
+  --a2ui-color-primary: var(--wa-color-brand-fill-loud);
+  --a2ui-color-on-primary: var(--wa-color-brand-on-loud);
+  --a2ui-color-border: var(--wa-color-surface-border);
+  --a2ui-color-input: var(--wa-form-control-background-color);
+  --a2ui-color-on-input: var(--wa-form-control-value-color);
+  --a2ui-border-radius: var(--wa-border-radius-m);
+  --a2ui-text-caption-color: var(--wa-color-text-quiet);
+
+  color: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-body);
+}
+
+.ds-webawesome :is(h1, h2, h3, h4, h5) {
+  font-family: var(--wa-font-family-heading);
+}
+
+.wa-a2ui-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.wa-a2ui-stack > :is(wa-input, wa-textarea) {
+  width: 100%;
+}
+
+/* Like the native range input, a slider needs a width to fill. */
+.wa-a2ui-slider {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.wa-a2ui-label {
+  color: var(--wa-form-control-label-color);
+  font-size: var(--wa-form-control-label-font-size, var(--wa-font-size-m));
+  font-weight: var(--wa-form-control-label-font-weight);
+}
+
+.wa-a2ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-xs);
+}
+
+/*
+ * Single-choice chips are radios drawn as buttons. Web Awesome joins them into
+ * one segmented row; here they wrap, so each is a separate pill with a gap.
+ */
+wa-radio-group[data-chips]::part(form-control-input) {
+  gap: var(--wa-space-2xs);
+}
+
+wa-radio-group[data-chips] wa-radio {
+  border-radius: var(--wa-border-radius-pill);
+}
+
+.wa-a2ui-errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+[data-invalid] > :is(wa-input, wa-textarea)::part(base) {
+  border-color: var(--wa-color-danger-border-loud);
+}
+
+.wa-a2ui-card {
+  display: block;
+  width: 100%;
+}
+
+/* The button's label is a Text (or Icon) child: it takes the button's color and type. */
+.wa-a2ui-button :is(.a2ui-text, .a2ui-icon) {
+  color: inherit;
+}
+
+.wa-a2ui-button .a2ui-text {
+  font: inherit;
+}
+
+.wa-a2ui-trigger {
+  display: contents;
+}
+
+.ds-webawesome .a2ui-date-time-container input {
+  height: var(--wa-form-control-height);
+  padding: 0 var(--wa-form-control-padding-inline);
+  border: var(--wa-form-control-border-width) var(--wa-form-control-border-style)
+    var(--wa-form-control-border-color);
+  border-radius: var(--wa-form-control-border-radius);
+  background: var(--wa-form-control-background-color);
+  color: var(--wa-form-control-value-color);
+  font: inherit;
+}

@@ -13,8 +13,8 @@ import {
  */
 
 /**
- * A view's props: the fields of the replaced basic components (v0.9 and
- * v1.0), resolved, with the setter of the bound `value`.
+ * A view's props: the fields of the basic components the design systems
+ * replace (v0.9 and v1.0), resolved, with the setter of the bound `value`.
  */
 export interface Props {
   readonly child?: string;
@@ -33,6 +33,11 @@ export interface Props {
   readonly options?: readonly {readonly label: unknown; readonly value: string}[];
   readonly displayStyle?: string;
   readonly filterable?: boolean;
+  /** Divider. */
+  readonly axis?: string;
+  /** Modal. */
+  readonly trigger?: string;
+  readonly content?: string;
 }
 export type View = SolidA2uiComponentProps<Props>;
 

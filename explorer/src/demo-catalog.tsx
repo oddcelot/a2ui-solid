@@ -16,6 +16,7 @@ import {customGridComponent} from './custom-grid';
 import {customSliderComponent} from './custom-slider';
 import {withMaterialComponents} from './design-systems/material';
 import {withShadcnComponents} from './design-systems/shadcn';
+import {withWebAwesomeComponents} from './design-systems/webawesome';
 
 export const DEMO_CATALOG_ID = 'https://a2ui.org/explorer/solid/demo_catalog.json';
 
@@ -192,10 +193,10 @@ const demoCatalogV09 = new Catalog<SolidCatalogComponent>(
 
 /**
  * Which design system draws the basic catalog's components: a2ui-solid's
- * Solid components, web_core's Lit elements, the shadcn-style Kobalte ones, or
- * Material Web's.
+ * Solid components, web_core's Lit elements, the shadcn-style Kobalte ones,
+ * Material Web's or Web Awesome's.
  */
-export type BasicRenderer = 'solid' | 'lit' | 'shadcn' | 'material';
+export type BasicRenderer = 'solid' | 'lit' | 'shadcn' | 'material' | 'webawesome';
 
 /** The playground's catalogs with web_core's Lit basic components. */
 const LIT_CATALOGS = [
@@ -213,6 +214,18 @@ export const CATALOGS: Record<BasicRenderer, readonly Catalog<SolidCatalogCompon
   solid: LIT_CATALOGS.map(catalog => withSolidBasicComponents(catalog)),
   shadcn: LIT_CATALOGS.map(catalog => withShadcnComponents(withSolidBasicComponents(catalog))),
   material: LIT_CATALOGS.map(catalog => withMaterialComponents(withSolidBasicComponents(catalog))),
+  webawesome: LIT_CATALOGS.map(catalog =>
+    withWebAwesomeComponents(withSolidBasicComponents(catalog)),
+  ),
+};
+
+/**
+ * Loads a design system's web components and styles the first time it is
+ * picked; they stay out of the page until then.
+ */
+export const DESIGN_LOADERS: Partial<Record<BasicRenderer, () => Promise<unknown>>> = {
+  material: () => import('./design-systems/material-elements'),
+  webawesome: () => import('./design-systems/webawesome-elements'),
 };
 
 /** The Solid demo, as agent messages. */

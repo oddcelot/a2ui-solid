@@ -24,7 +24,12 @@ import {compareSemVer, MessageProcessor, type SurfaceModel} from '@a2ui/web_core
 import styles from './app.module.css';
 import {Sidebar} from './sidebar';
 import {CodeEditor, CodeView, cx, Icon, Menu, OptionGroup, Switch} from './ui';
-import {type BasicRenderer, CATALOGS} from './demo-catalog';
+import {type BasicRenderer, CATALOGS, DESIGN_LOADERS} from './demo-catalog';
+import {
+  WEB_AWESOME_THEMES,
+  type WebAwesomeTheme,
+  webAwesomeClasses,
+} from './design-systems/webawesome';
 import {EXAMPLES, type Example, findExample, readLocation, type SpecVersion} from './examples';
 import {streamFromAgent} from './agent';
 import {handleMcpToolAction, observeMcpApps} from './mcp';
@@ -155,6 +160,11 @@ const BASIC_RENDERERS: readonly {
     id: 'material',
     label: 'Material 3',
     title: "The same catalog drawn with Material Web's components in a Material dark color scheme",
+  },
+  {
+    id: 'webawesome',
+    label: 'Web Awesome',
+    title: "The same catalog drawn with Web Awesome's components, in one of its free themes",
   },
 ];
 
@@ -429,6 +439,20 @@ export function App() {
     'solid',
     text => (BASIC_RENDERERS.some(item => item.id === text) ? (text as BasicRenderer) : undefined),
   );
+  const [waTheme, setWaTheme] = createStored<WebAwesomeTheme>(
+    'playground.waTheme',
+    'awesome',
+    text =>
+      WEB_AWESOME_THEMES.some(item => item.id === text) ? (text as WebAwesomeTheme) : undefined,
+  );
+  // A design system built on web components loads them when first picked; the
+  // switch waits for them, so the surface does not show undefined elements.
+  void DESIGN_LOADERS[renderer()]?.();
+  const pickDesign = async (id: BasicRenderer) => {
+    await DESIGN_LOADERS[id]?.();
+    setAutoplay(true);
+    setRenderer(id);
+  };
   const [autoplay, setAutoplay] = createSignal(true);
   const [run, setRun] = createSignal(0);
   const [primaryColor, setPrimaryColor] = createSignal(DEFAULT_PRIMARY_COLOR);
@@ -811,18 +835,28 @@ export function App() {
             id="design-menu"
             icon="palette"
             label="Design"
-            summary={BASIC_RENDERERS.find(item => item.id === renderer())?.label}
+            summary={
+              renderer() === 'webawesome'
+                ? `Web Awesome · ${WEB_AWESOME_THEMES.find(item => item.id === waTheme())?.label}`
+                : BASIC_RENDERERS.find(item => item.id === renderer())?.label
+            }
           >
             <OptionGroup
               legend="Design system"
               name="design-system"
               options={BASIC_RENDERERS}
               value={renderer()}
-              onChange={id => {
-                setAutoplay(true);
-                setRenderer(id);
-              }}
+              onChange={id => void pickDesign(id)}
             />
+            <Show when={renderer() === 'webawesome'}>
+              <OptionGroup
+                legend="Web Awesome theme"
+                name="web-awesome-theme"
+                options={WEB_AWESOME_THEMES}
+                value={waTheme()}
+                onChange={setWaTheme}
+              />
+            </Show>
           </Menu>
 
           {/* How the preview looks. */}
@@ -933,7 +967,11 @@ export function App() {
                   const playing = entry.run;
                   return (
                     <div
-                      class={cx(styles.surfaces, `ds-${renderer()}`)}
+                      class={cx(
+                        styles.surfaces,
+                        `ds-${renderer()}`,
+                        renderer() === 'webawesome' && webAwesomeClasses(waTheme()),
+                      )}
                       data-arrivals={arrivals() ? '' : undefined}
                     >
                       <Show when={comparing()}>

@@ -238,7 +238,11 @@ body {
     .md-field,
     .md-stack,
     .md-slider,
-    .md-tabs
+    .md-tabs,
+    .wa-a2ui-button,
+    .wa-a2ui-stack,
+    .wa-a2ui-tabs,
+    .wa-a2ui-card
   ) {
   transition:
     opacity var(--arrive-dur) var(--arrive-ease),

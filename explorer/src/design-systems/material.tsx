@@ -1,24 +1,13 @@
 import {createSignal, For, Show} from 'solid-js';
-import '@fontsource-variable/roboto-flex';
-import '@material/web/button/filled-button.js';
-import '@material/web/button/outlined-button.js';
-import '@material/web/button/text-button.js';
-import '@material/web/checkbox/checkbox.js';
-import '@material/web/chips/chip-set.js';
-import '@material/web/chips/filter-chip.js';
-import '@material/web/radio/radio.js';
-import '@material/web/slider/slider.js';
-import '@material/web/tabs/primary-tab.js';
-import '@material/web/tabs/tabs.js';
-import '@material/web/textfield/outlined-text-field.js';
 import type {Catalog} from '@a2ui/web_core';
 import {createNodeAction, type SolidCatalogComponent} from 'a2ui-solid';
 import {choices, Errors, sliderRange, text, type Views, withViews} from './shared';
-import './material.css';
 
 /*
  * The basic catalog drawn with Material Web, Google's Material 3 web
  * components (Lit elements), in a Material dark color scheme (material.css).
+ * The elements, styles and font load when the design system is first picked
+ * (material-elements.ts).
  * Live values go to the elements as properties (`prop:`), the rest as
  * attributes. The components not listed here are the Solid basic components,
  * restyled by the CSS.
